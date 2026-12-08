@@ -11,7 +11,11 @@
       "test-results/**",
       "CLAUDE.md",
       "README.md",
-      "package.json"
+      "package.json",
+      "package-lock.json",
+      "firestore.rules",
+      "scripts/**",
+      "**/*.log"
     ],
     "headers": [
       {
