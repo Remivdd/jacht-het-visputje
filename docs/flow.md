@@ -25,7 +25,19 @@ Regels:
 1. De app laadt de kaart uit de cache als die er is (SYN-02), anders van het net.
 2. **(nieuw)** Niet aangemeld: aanmeldscherm (AUTH-03, AUTH-04). Aangemeld: kaart in `view`.
 3. Gegevens komen uit de lokale cache en worden bijgewerkt zodra er verbinding is.
-4. De verbindingsstatus staat zichtbaar in beeld (SYN-03).
+4. De verbindingsstatus staat zichtbaar in beeld (SYN-03). Een tik erop geeft uitleg.
+
+| Status | Wanneer |
+|---|---|
+| Verbinden... | De eerste seconden na het openen, met gegevens uit de cache |
+| Verbonden | Alle gegevens komen van de server, niets wacht |
+| Versturen... | Verbonden, een wijziging wacht nog op bevestiging |
+| Offline | Geen verbinding, de laatst gekende gegevens staan in beeld |
+| Niet verstuurd | Geen verbinding en er wachten wijzigingen; ze gaan door zodra er bereik is |
+| Geen toegang | De database weigert (regels); er komt ook een melding |
+| Niet verbonden | Een andere fout heeft de synchronisatie gestopt; herladen helpt |
+
+Wijzigingen wachten nooit op de server: ze staan meteen in beeld en in de lokale kopie. Weigert de server een wijziging, dan meldt de app dat en zet ze het scherm terug.
 
 ### 2.2 Tellen
 

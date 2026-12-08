@@ -23,7 +23,9 @@ De app is een gewone webpagina die je op het beginscherm van je gsm zet (PWA). E
 | `data/world.json` | Kaartgegevens: velden, vijvers, straatnamen, tegels |
 | `tiles_baked/`, `bg_tiles_grey/` | Luchtfoto's en grijze achtergrond |
 | `js/main.js` | Start: laadt de kaart, koppelt alles, start de synchronisatie |
-| `js/store.js` | Alle toegang tot Firestore |
+| `js/store.js` | Alle toegang tot Firestore, en de stand van de synchronisatie |
+| `js/sync-status.js`, `js/sync-chip.js` | Verbindingsstatus bovenaan (rekenwerk met tests, en de weergave) |
+| `js/feedback.js` | Melden of iets opgeslagen is |
 | `js/map-render.js`, `js/map-view.js` | Kaart tekenen; verschuiven en zoomen |
 | `js/tap.js` | Wat een tik doet, per modus |
 | `js/sheet.js` | Veldpaneel: beschrijving en telling |
@@ -57,9 +59,17 @@ Browsertest van de belangrijkste flows, tegen een nep-database in het geheugen (
 npm run e2e
 ```
 
-Die maakt per stap een schermafbeelding in `test-results/e2e/` en bewaart wat de app probeerde op te slaan in `writes.json`.
+Die maakt per stap een schermafbeelding in `test-results/e2e/`, bewaart de database op het einde in `final-db.json` en elk gevonden probleem in `problems.txt`.
 
-GitHub Actions draait `npm test` bij elke pull request.
+Dezelfde browsertest met de echte Firebase-bibliotheek tegen de Firestore-emulator. Die test ook tellen zonder verbinding. Vraagt daarnaast Java (voor de emulator) en `npm install` (voor de bibliotheek):
+
+```bash
+npm run e2e:emulator
+```
+
+Met `--denied` test `node tests/e2e/scenario.cjs . test-results/geweigerd --denied` een database die alles weigert, zoals nu de echte.
+
+GitHub Actions draait `npm test` bij elke pull request, en kijkt na of de Firebase-versie op het CDN bestaat.
 
 ## Uitrollen naar Firebase Hosting
 

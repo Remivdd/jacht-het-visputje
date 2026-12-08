@@ -11,7 +11,7 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 - **MAP-03** Knoppen bovenaan springen naar elk jachtgebied.
 - **MAP-04** Straatnamen zijn zichtbaar vanaf een bepaald zoomniveau.
 - **MAP-05** Een legende legt kleuren en symbolen uit.
-- **MAP-06** De kaart blijft staan waar de gebruiker ze zette, ook als het scherm van grootte verandert (toetsenbord opent, toestel draait). **(nieuw, nu een bug: de kaart springt terug naar volledig beeld)**
+- **MAP-06** De kaart blijft staan waar de gebruiker ze zette, ook als het scherm van grootte verandert (toetsenbord opent, toestel draait). *Gedaan in mijlpaal 2.*
 
 ## Velden (FLD)
 
@@ -24,7 +24,7 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 - **CNT-01** Per veld een aantal hazen, patrijzen en fazanten, aan te passen met + en −. Nooit onder 0.
 - **CNT-02** Een telling aanpassen vraagt bewerkrecht.
 - **CNT-03** Op de kaart staat per soort een gekleurd bolletje met het aantal. Een veld met een telling krijgt een oranje rand.
-- **CNT-04** Twee jagers die tegelijk op hetzelfde veld tellen, verliezen geen tellingen. **(nieuw, nu kan de ene de andere overschrijven)**
+- **CNT-04** Twee jagers die tegelijk op hetzelfde veld tellen, verliezen geen tellingen. *Gedaan in mijlpaal 2.* Bekende grens: verlagen twee jagers op hetzelfde moment een telling van 1, dan staat er even 0 op het scherm en -1 in de database; de volgende tik zet dat recht.
 - **CNT-05** Tellingen per seizoen of per teldatum bijhouden, zodat je jaren kunt vergelijken. **(open)**
 
 ## Pinnen (PIN)
@@ -51,8 +51,8 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 ## Synchronisatie (SYN)
 
 - **SYN-01** Tellingen, pinnen, tekeningen en notities zijn gedeeld tussen alle toestellen en verschijnen zonder herladen.
-- **SYN-02** De app werkt zonder bereik: kaart en laatst gekende gegevens blijven zichtbaar, wijzigingen worden doorgestuurd zodra er weer bereik is. **(nieuw)**
-- **SYN-03** De app toont altijd de toestand van de verbinding (verbonden, offline, geen toegang) en meldt duidelijk als iets niet opgeslagen is. Nooit stil falen. **(nieuw, nu faalt dit stil voor pinnen en tekeningen)**
+- **SYN-02** De app werkt zonder bereik: kaart en laatst gekende gegevens blijven zichtbaar, wijzigingen worden doorgestuurd zodra er weer bereik is. *Gegevens: gedaan in mijlpaal 2. Kaart en app zelf: mijlpaal 5.*
+- **SYN-03** De app toont altijd de toestand van de verbinding (verbonden, offline, geen toegang) en meldt duidelijk als iets niet opgeslagen is. Nooit stil falen. *Gedaan in mijlpaal 2.*
 
 ## Toegang en beveiliging (AUTH)
 

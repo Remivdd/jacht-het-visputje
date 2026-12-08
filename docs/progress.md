@@ -5,7 +5,7 @@
 | Spec en plan | klaar voor nalezing | `requirements.md`, `flow.md`, ADR 0001 en 0002, analyse |
 | 0. App terug aan de praat | **wacht op Remi** | Firestore-regels aanpassen in de console. Op 08/12/2026 weigert de database nog alles. |
 | 1. Opsplitsen | klaar, te reviewen | Zie hieronder |
-| 2. Robuust | niet gestart | |
+| 2. Robuust | klaar, te reviewen | Zie hieronder |
 | 3. Beveiliging | niet gestart | |
 | 4. Gegevens veilig | niet gestart | |
 | 5. Offline app | niet gestart | |
@@ -38,6 +38,35 @@
 
 - Een pin bewerken werkt niet: het venster sluit meteen.
 - Op een gsm bedekt het veldpaneel de slotjesknop.
+
+## Mijlpaal 2: robuust
+
+**Wat er veranderde**
+
+- Verbindingsstatus rechtsboven: verbonden, versturen, offline, niet verstuurd, geen toegang. Een tik geeft uitleg (SYN-03).
+- Firestore bewaart een kopie van de gegevens op het toestel. Zonder bereik blijven tellingen, pinnen en tekeningen zichtbaar, en wijzigingen gaan door zodra er weer bereik is (SYN-02, gegevens).
+- Opslaan wacht niet meer op de server. Weigert de server iets, dan komt er altijd een melding, met "geen toegang" als de regels de oorzaak zijn. Pinnen en tekeningen faalden vroeger stil.
+- Tellingen gaan als optelling naar de database: twee jagers op hetzelfde veld verliezen niets meer (CNT-04).
+- De kaart springt niet meer terug als het toetsenbord opent of het toestel draait (MAP-06).
+- Pin bewerken werkt (M5). Ontgrendelen kan vanuit het veldpaneel (M6). Tekenbalk op een gsm compacter (L6). Typen in de beschrijving verliest geen tekens meer (L7). Afstanden met een komma (L8). Tekst van gebruikers komt als tekst in de pagina, niet als HTML (L3).
+- Firebase-bibliotheek van 10.13.0 naar 13.4.0. Een test bewaakt dat de app en de tests dezelfde versie gebruiken, CI kijkt na of die versie op het CDN staat.
+
+**Hoe gecontroleerd**
+
+- 27 unit tests, waaronder de verbindingsstatus, de telstap en het behoud van de kaartpositie.
+- De browsertest in drie standen, elk zonder problemen: nep-database (20 stappen), nep-database die alles weigert (zoals de echte nu), en de echte Firebase-bibliotheek 13.4.0 tegen de Firestore-emulator (21 stappen). In die laatste valt de verbinding weg midden in een telling: het getal gaat omhoog, de status toont "Niet verstuurd", en na het herstel van de verbinding staat de telling in de database.
+- De echte database is niet aangeraakt.
+
+**Eerst nakijken door een mens**
+
+- De status en de meldingen op een echte gsm, ook met vliegtuigmodus aan en uit.
+- Na mijlpaal 0 (regels aangepast) moet de status "Verbonden" tonen. Zolang de regels alles weigeren, toont ze "Geen toegang".
+
+**Bekende grenzen**
+
+- Verlagen twee jagers op exact hetzelfde moment dezelfde telling van 1, dan staat er -1 in de database. Het scherm toont 0 en de volgende tik zet het recht.
+- De app zelf en de luchtfoto's werken nog niet zonder bereik als de pagina opnieuw geladen wordt. Dat is mijlpaal 5 (service worker).
+- De kopie op het toestel staat in de browser (IndexedDB). Op een gedeeld toestel kan een volgende gebruiker de laatst gekende gegevens zien, net zoals in de app zelf.
 
 ## Open vragen
 
