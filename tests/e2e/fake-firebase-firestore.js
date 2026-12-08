@@ -4,16 +4,23 @@
 //
 // Seed data: set globalThis.__FAKE_SEED = { fields: { id: {...} }, pins: { id: {...} }, ... }
 // before the app loads. Set globalThis.__FAKE_DENIED = true to simulate rules that refuse everything.
+// The "server" data is kept in sessionStorage, so it survives a reload (signing out reloads).
 
+const STORE_KEY = '__fakeDbState';
 const db = (globalThis.__fakeDb ??= createDb());
 
 function createDb() {
-  const seed = globalThis.__FAKE_SEED || {};
+  const saved = sessionStorage.getItem(STORE_KEY);
+  const source = saved ? JSON.parse(saved) : (globalThis.__FAKE_SEED || {});
   const collections = {};
-  for (const [name, docs] of Object.entries(seed)) {
+  for (const [name, docs] of Object.entries(source)) {
     collections[name] = new Map(Object.entries(structuredClone(docs)));
   }
-  return { collections, listeners: [], writes: [], nextId: 1 };
+  return { collections, listeners: [], writes: [], nextId: saved ? Date.now() : 1 };
+}
+
+function persist() {
+  sessionStorage.setItem(STORE_KEY, JSON.stringify(db.dump()));
 }
 
 // Helpers for the test script (not part of the Firestore API).
@@ -46,9 +53,21 @@ function snapshotOf(name) {
   };
 }
 
+function docSnapshotOf(name, id) {
+  const data = coll(name).get(id);
+  return {
+    id,
+    exists: () => data !== undefined,
+    data: () => (data === undefined ? undefined : structuredClone(data)),
+    metadata: { fromCache: false, hasPendingWrites: false },
+  };
+}
+
 function notify(name) {
+  persist();
   for (const l of db.listeners) {
-    if (l.name === name) queueMicrotask(() => l.next(snapshotOf(name)));
+    if (l.name !== name) continue;
+    queueMicrotask(() => l.next(l.id === undefined ? snapshotOf(name) : docSnapshotOf(name, l.id)));
   }
 }
 
@@ -84,6 +103,10 @@ export function persistentMultipleTabManager() {
   return { kind: 'multipleTabs' };
 }
 
+// Signing out removes the local copy; the fake has no copy, only the "server" data.
+export async function terminate() {}
+export async function clearIndexedDbPersistence() {}
+
 export function connectFirestoreEmulator() {
   throw new Error('The fake database cannot connect to an emulator');
 }
@@ -108,9 +131,9 @@ export function onSnapshot(ref, ...args) {
     queueMicrotask(() => error && error(deniedError()));
     return () => {};
   }
-  const listener = { name: ref.name, next };
+  const listener = { name: ref.name, id: ref.kind === 'doc' ? ref.id : undefined, next };
   db.listeners.push(listener);
-  queueMicrotask(() => next(snapshotOf(ref.name)));
+  queueMicrotask(() => next(listener.id === undefined ? snapshotOf(ref.name) : docSnapshotOf(ref.name, ref.id)));
   return () => {
     db.listeners = db.listeners.filter((l) => l !== listener);
   };

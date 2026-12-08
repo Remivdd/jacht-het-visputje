@@ -5,10 +5,10 @@
 // Two database modes, neither touches the real Firestore:
 //   default            in-memory fake (tests/e2e/fake-firebase-*.js), no setup needed
 //   --emulator=H:P     the real Firebase SDK (from node_modules/firebase or --sdk=DIR)
-//                      against a Firestore emulator, e.g. started with
-//                      npx firebase-tools emulators:exec --only firestore "..."
+//                      against the Firestore and Auth emulators, with firestore.rules,
+//                      e.g. started with npx firebase-tools emulators:exec --only firestore,auth "..."
 // Extra flags:
-//   --denied           fake database that refuses everything: checks the error handling
+//   --denied           fake database that refuses everything (like expired rules): checks the error handling
 //   --no-fonts         block the font files (to compare runs pixel by pixel)
 //   --google-fonts     allow Google Fonts (to compare with old versions)
 //
@@ -72,18 +72,35 @@ const SEED = {
   water: { w1: { notes: 'Vijver aan de hoeve' } },
 };
 
+// Test accounts. Uids are set by the fake, or by the Auth emulator when it creates them.
+const USERS = {
+  bewerker: { email: 'bewerker@visputje.test', password: 'Bewerker-test-1', uid: 'uidBewerker', member: { name: 'Bewerker Test', role: 'bewerker' } },
+  lid: { email: 'lid@visputje.test', password: 'Lid-test-1', uid: 'uidLid', member: { name: 'Lid Test', role: 'lid' } },
+  // Has an account but no membership yet.
+  nieuw: { email: 'nieuw@visputje.test', password: 'Nieuw-test-1', uid: 'uidNieuw', member: null },
+};
+
 // What the database must hold at the end of the walkthrough. Auto ids and timestamps
 // are left out; pins and drawings are compared without their id.
-const EXPECTED = {
-  fields: { v11: { hazen: 3, patrijzen: 0, fazanten: 1, notes: 'Testveld, maïs geoogst' } },
-  pins: [{ type: 'gevaar', desc: 'Prikkeldraad <laag>' }],
-  drawings: [
-    { type: 'arrow', color: '#2563eb' },
-    { type: 'arrow', color: '#eab308' },
-    { type: 'dot', color: '#eab308' },
-  ],
-  water: { w1: { notes: 'Vijver aan de hoeve, 2 m diep' } },
-};
+function seedWithMembers() {
+  const members = {};
+  for (const user of Object.values(USERS)) if (user.member) members[user.uid] = user.member;
+  return { ...SEED, members };
+}
+
+function expectedDb() {
+  const b = USERS.bewerker.uid;
+  return {
+    fields: { v11: { hazen: 3, patrijzen: 0, fazanten: 1, notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.lid.uid } },
+    pins: [{ type: 'gevaar', desc: 'Prikkeldraad <laag>', createdBy: b }],
+    drawings: [
+      { type: 'arrow', color: '#2563eb' },
+      { type: 'arrow', color: '#eab308', createdBy: b },
+      { type: 'dot', color: '#eab308', createdBy: b },
+    ],
+    water: { w1: { notes: 'Vijver aan de hoeve, 2 m diep', updatedBy: b } },
+  };
+}
 
 // ---------- Firestore emulator over REST (admin access, bypasses the rules) ----------
 
@@ -119,6 +136,21 @@ async function emulatorReset() {
   const res = await fetch(url, { method: 'DELETE' });
   if (!res.ok) throw new Error('Could not clear the emulator: HTTP ' + res.status);
 }
+
+// Auth emulator: same host as the Firestore emulator, port 9099 (see js/firebase.js).
+const authBase = () => 'http://' + emulator.split(':')[0] + ':9099';
+async function emulatorCreateUsers() {
+  const projects = await fetch(authBase() + '/emulator/v1/projects/' + PROJECT + '/accounts', { method: 'DELETE' });
+  if (!projects.ok) throw new Error('Could not clear the Auth emulator: HTTP ' + projects.status);
+  for (const user of Object.values(USERS)) {
+    const res = await fetch(authBase() + '/identitytoolkit.googleapis.com/v1/accounts:signUp?key=test-key', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: user.email, password: user.password, returnSecureToken: true }),
+    });
+    if (!res.ok) throw new Error('Could not create ' + user.email + ': HTTP ' + res.status + ' ' + await res.text());
+    user.uid = (await res.json()).localId;
+  }
+}
 async function emulatorSet(collection, id, data, fieldPaths) {
   const mask = fieldPaths ? '?' + fieldPaths.map((f) => 'updateMask.fieldPaths=' + f).join('&') : '';
   const res = await fetch(restBase() + '/' + collection + '/' + id + mask, {
@@ -139,6 +171,7 @@ async function emulatorDump() {
 // ---------- comparing the final database ----------
 
 function checkFinalDb(db, problems) {
+  const EXPECTED = expectedDb();
   const pick = (obj, keys) => Object.fromEntries(keys.map((k) => [k, obj[k]]));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   for (const name of ['fields', 'water']) {
@@ -148,10 +181,10 @@ function checkFinalDb(db, problems) {
     }
   }
   for (const name of ['pins', 'drawings']) {
-    const keys = Object.keys(EXPECTED[name][0]);
+    const keys = [...new Set(EXPECTED[name].flatMap((e) => Object.keys(e)))];
     const sortKey = (o) => JSON.stringify(o);
     const actual = Object.values(db[name] || {}).map((d) => pick(d, keys)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
-    const expected = [...EXPECTED[name]].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+    const expected = EXPECTED[name].map((e) => pick(e, keys)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
     if (!same(actual, expected)) problems.push('db: ' + name + ' is ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected));
   }
 }
@@ -174,9 +207,12 @@ async function main() {
   const check = (ok, message) => { if (!ok) problems.push('check: ' + message); };
   // While the test has cut the network on purpose, failed requests are expected.
   let offlineOnPurpose = false;
+  // The wrong password on purpose: the Auth emulator answers 400.
+  let wrongPasswordOnPurpose = false;
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
     if (offlineOnPurpose && m.text().includes('ERR_INTERNET_DISCONNECTED')) return;
+    if (wrongPasswordOnPurpose && (m.location().url || '').includes('accounts:signInWithPassword')) return;
     const where = m.location() && m.location().url;
     problems.push('console: ' + m.text() + (where ? ' (' + where + ')' : ''));
   });
@@ -196,17 +232,24 @@ async function main() {
       route.fulfill({ path: path.join(sdkDir, url.split('/').pop()), contentType: 'text/javascript' });
     });
     await emulatorReset();
-    for (const [name, docs] of Object.entries(SEED)) {
+    await emulatorCreateUsers();
+    for (const [name, docs] of Object.entries(seedWithMembers())) {
       for (const [id, data] of Object.entries(docs)) await emulatorSet(name, id, data);
     }
+    // The emulator must apply firestore.rules, or this run proves nothing about them.
+    const anonymous = await fetch(restBase() + '/fields/' + FIELD.id);
+    check(anonymous.status === 403, 'emulator applies firestore.rules: a read without account gives HTTP ' + anonymous.status);
   } else {
-    await page.addInitScript(([seed, isDenied]) => {
+    const accounts = Object.fromEntries(Object.values(USERS).map((u) => [u.email, { password: u.password, uid: u.uid }]));
+    await page.addInitScript(([seed, isDenied, users]) => {
       globalThis.__FAKE_SEED = seed;
       globalThis.__FAKE_DENIED = isDenied;
-    }, [SEED, denied]);
+      globalThis.__FAKE_USERS = users;
+    }, [seedWithMembers(), denied, accounts]);
     await page.route('https://www.gstatic.com/firebasejs/**', (route) => {
-      const name = route.request().url().endsWith('firebase-app.js') ? 'fake-firebase-app.js' : 'fake-firebase-firestore.js';
-      route.fulfill({ path: path.join(fakeDir, name), contentType: 'text/javascript' });
+      const file = route.request().url().split('/').pop();
+      const fake = { 'firebase-app.js': 'fake-firebase-app.js', 'firebase-auth.js': 'fake-firebase-auth.js' }[file] || 'fake-firebase-firestore.js';
+      route.fulfill({ path: path.join(fakeDir, fake), contentType: 'text/javascript' });
     });
   }
   if (!flag('google-fonts')) {
@@ -279,30 +322,39 @@ async function main() {
       await page.evaluate(([c, i, d]) => globalThis.__fakeDb.remoteSet(c, i, d), [collection, id, data]);
     }
   }
-  async function unlockWithCode() {
-    await page.fill('#lockInput', '1379');
-    await page.click('#lockOk');
-    await page.waitForTimeout(300);
+  async function signIn(user, password = user.password) {
+    await page.waitForSelector('#authForm', { state: 'visible' });
+    await page.fill('#authEmail', user.email);
+    await page.fill('#authPassword', password);
+    await page.click('#authSubmit');
+    await page.waitForTimeout(500);
+  }
+  async function signOut() {
+    await page.click('#fabAccount');
+    await page.click('#signOutBtn');
+    await page.waitForSelector('#authForm', { state: 'visible', timeout: 15000 });
+    await settle(500);
   }
 
   await page.goto(base + (emulator ? '?emulator=' + emulator : ''));
   await settle(1500);
-  await shot('start');
+  // AUTH-03, AUTH-04: nothing without signing in.
+  check(await page.isVisible('#authForm'), 'sign-in form shown at start');
+  check(!(await page.isVisible('#syncStatus')), 'no connection status before signing in');
+  await shot('aanmelden');
+  wrongPasswordOnPurpose = true;
+  await signIn(USERS.bewerker, 'fout-wachtwoord');
+  await waitForText('#authError', /klopt niet/);
+  wrongPasswordOnPurpose = false;
+  await shot('fout-wachtwoord');
+  await signIn(USERS.bewerker);
 
   if (denied) {
     // ---------- the database refuses everything ----------
-    await waitForText('#syncStatus', /Geen toegang/);
-    await page.click('.tab[data-id="10200072"]');
-    await settle(800);
-    await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
-    await tapWorld(FIELD.x, FIELD.y);
-    await page.click('#sheetAnimalsBtn');
-    await page.click('#unlockHint');
-    await unlockWithCode();
-    await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
-    await waitForText('#toast', /geen toegang/i);
+    // Signed in, but the database refuses even the membership (like expired rules).
+    await waitForText('#authMessageText', /Geen toegang/);
     await shot('geweigerd');
-    check(await text('.stepper[data-field="hazen"] .val') === '0', 'count goes back to 0 when saving is refused');
+    check(await page.isVisible('#authMessageSignOut'), 'sign out possible when access is refused');
   } else {
     await waitForText('#syncStatus', /Verbonden/);
 
@@ -330,16 +382,9 @@ async function main() {
     await shot('veldpaneel');
 
     await page.click('#sheetAnimalsBtn');
-    await shot('telling-vergrendeld');
-
-    // M6: unlocking is possible from inside the field panel.
-    await page.click('#unlockHint');
-    await page.fill('#lockInput', '0000');
-    await page.click('#lockOk');
-    await shot('foute-code');
-    await unlockWithCode();
-    check(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]'), 'counter buttons visible after unlocking from the panel');
-    await shot('ontgrendeld');
+    check(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]'), 'a bewerker sees the counter buttons');
+    check(!(await page.isVisible('#editHint')), 'no edit rights hint for a bewerker');
+    await shot('telling');
 
     await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
     await page.click('.stepper[data-field="fazanten"] button[data-d="1"]');
@@ -414,8 +459,6 @@ async function main() {
     await page.click('#popover .del');
     await page.waitForTimeout(500);
 
-    await page.click('#fabLock');
-    await page.waitForTimeout(300);
     await page.click('#zoomFit');
     await settle(300);
     await focus(POND.x, POND.y, 2, { x: 195, y: 420 });
@@ -447,8 +490,6 @@ async function main() {
       await waitForText('#syncStatus', /Offline/);
       await tapWorld(FIELD.x, FIELD.y);
       await page.click('#sheetAnimalsBtn');
-      await page.click('#unlockHint');
-      await unlockWithCode();
       await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
       await page.waitForTimeout(500);
       check(await text('.stepper[data-field="hazen"] .val') === '4', 'count goes up while offline');
@@ -472,6 +513,44 @@ async function main() {
       await page.waitForTimeout(1500);
       await page.click('#sheetClose');
     }
+
+    // ---------- account, and the other roles ----------
+    await page.click('#fabAccount');
+    check(await text('#accountName') === USERS.bewerker.member.name, 'account panel shows the name');
+    check(await text('#accountRole') === 'Bewerker', 'account panel shows the role');
+    await shot('account');
+    await page.click('#fabAccount');
+    await signOut();
+    check(!(await page.isVisible('#syncStatus')), 'no data after signing out');
+    await shot('afgemeld');
+
+    // AUTH-05: a lid can read and write notes, but not count, place pins or draw.
+    await signIn(USERS.lid);
+    await waitForText('#syncStatus', /Verbonden/);
+    check(!(await page.isVisible('#fabPin')) && !(await page.isVisible('#fabDraw')), 'no pin and draw buttons for a lid');
+    await page.click('.tab[data-id="10200072"]');
+    await settle(800);
+    await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    check(!(await page.isVisible('#sheetDrawBtn')), 'no draw button in the field panel for a lid');
+    await page.click('#sheetAnimalsBtn');
+    check(await text('.stepper[data-field="hazen"] .val') === '3', 'a lid sees the counts');
+    check(!(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]')), 'no counter buttons for a lid');
+    check(await page.isVisible('#editHint'), 'a lid sees why counting is not possible');
+    await page.click('#fieldNotes');
+    await page.fill('#fieldNotes', 'Testveld, maïs geoogst. Gezien door een lid.');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(800);
+    await shot('lid');
+    await signOut();
+
+    // AUTH-04: an account without membership sees nothing.
+    await signIn(USERS.nieuw);
+    await waitForText('#authMessageText', /niet geactiveerd/);
+    await shot('niet-geactiveerd');
+    await page.click('#authMessageSignOut');
+    await page.waitForSelector('#authForm', { state: 'visible', timeout: 15000 });
   }
 
   // ---------- final database content ----------
