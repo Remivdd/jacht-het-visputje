@@ -1,14 +1,15 @@
 // Read-only export of all app data to a JSON file: a backup before the database rules
 // or the data model change (milestone 3, DAT-02). This script never writes to the database.
+// The beheerder can make the same file with the backup button in the app (js/export.js).
 //
 // Run in the repository folder, after `npm install`:
-//
-//   node scripts/export-data.mjs
-//       Reads without signing in. Works while the temporary open rules apply (milestone 0).
 //
 //   node scripts/export-data.mjs --email=jij@voorbeeld.be
 //       Signs in first and asks for the password. Needed once firestore.rules is live;
 //       a beheerder also gets the members.
+//
+//   node scripts/export-data.mjs
+//       Reads without signing in. Only works while the database is open to everyone.
 //
 //   node scripts/export-data.mjs --emulator=127.0.0.1:8080 [--email=...]
 //       Against the local emulators instead of the real project (for testing).
@@ -22,8 +23,7 @@ import {
 } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { firebaseConfig } from '../js/firebase-config.js';
-
-const COLLECTIONS = ['fields', 'pins', 'drawings', 'water', 'members'];
+import { EXPORT_COLLECTIONS, buildExport, exportFilename } from '../js/export.js';
 const arg = (name) => (process.argv.find((a) => a.startsWith('--' + name + '=')) || '').split('=')[1];
 
 /** Asks for the password without showing it on screen. */
@@ -54,25 +54,23 @@ async function main() {
     await signInWithEmailAndPassword(auth, email, password);
   }
 
-  const out = {
-    exportedAt: new Date().toISOString(),
-    project: firebaseConfig.projectId + (emulator ? ' (emulator)' : ''),
-    collections: {},
-  };
-  for (const name of COLLECTIONS) {
+  const when = new Date();
+  const collections = {};
+  for (const name of EXPORT_COLLECTIONS) {
     try {
       const snap = await getDocs(collection(db, name));
-      out.collections[name] = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
+      collections[name] = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
       console.log(name + ': ' + snap.size + ' documenten');
     } catch (e) {
       if (e.code !== 'permission-denied') throw e;
-      if (name !== 'members') throw new Error('Geen toegang tot ' + name + '. Pas eerst de regels aan (mijlpaal 0) of meld je aan met --email.');
+      if (name !== 'members') throw new Error('Geen toegang tot ' + name + '. Meld je aan met --email=jouw@adres.be.');
       console.log(name + ': overgeslagen, alleen een beheerder mag die lezen');
     }
   }
 
+  const out = buildExport(collections, when, firebaseConfig.projectId + (emulator ? ' (emulator)' : ''));
   mkdirSync('export', { recursive: true });
-  const file = 'export/visputje-' + out.exportedAt.slice(0, 19).replace(/:/g, '') + '.json';
+  const file = 'export/' + exportFilename(when);
   writeFileSync(file, JSON.stringify(out, null, 2));
   console.log('Bewaard in ' + file);
 
