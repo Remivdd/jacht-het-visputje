@@ -17,8 +17,10 @@ import { initLock } from './lock.js';
 import { initPins } from './pins.js';
 import { initDrawings, cancelArrowPoint, closeDrawToolbar } from './drawings.js';
 import { initGeo, showBanner } from './geo.js';
+import { initSyncChip, updateSyncStatus } from './sync-chip.js';
 
 function startSync() {
+  let warned = false;
   subscribe({
     onFields(map) {
       state.fieldsData = map;
@@ -39,8 +41,12 @@ function startSync() {
     },
     onError(collectionName, err) {
       console.warn(collectionName + ' sync error', err);
-      if (collectionName === 'fields') toast(TEXT.syncFailed);
+      // One message is enough; the status in the header stays visible.
+      if (warned) return;
+      warned = true;
+      toast(err.code === 'permission-denied' ? TEXT.syncDenied : TEXT.syncFailed, 6000);
     },
+    onStatus: updateSyncStatus,
   });
 }
 
@@ -68,6 +74,7 @@ async function boot() {
   initDrawings();
   $('#infoToggle').onclick = () => $('#infoPanel').classList.toggle('show');
   initGeo();
+  initSyncChip();
 
   buildTerritoryTabs();
   wireSheetIcons();

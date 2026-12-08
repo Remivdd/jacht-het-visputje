@@ -8,9 +8,33 @@ export function decimal(n, digits) {
 export const TEXT = {
   mapLoadFailed: 'Kaart laden mislukt. Controleer je verbinding en herlaad de app.',
 
-  syncFailed: 'Synchroniseren mislukt',
-  saveFailed: 'Opslaan mislukt',
+  // Connection status in the header (SYN-03), one text per state of sync-status.js.
+  // Short, so it fits next to the title on a phone; a tap shows the explanation.
+  sync: {
+    ok: 'Verbonden',
+    connecting: 'Verbinden...',
+    sending: 'Versturen...',
+    offline: 'Offline',
+    offlinePending: 'Niet verstuurd',
+    denied: 'Geen toegang',
+    error: 'Niet verbonden',
+  },
+  syncHelp: {
+    ok: 'Verbonden. Wijzigingen worden meteen gedeeld met de andere toestellen.',
+    connecting: 'Bezig met verbinden. Je ziet intussen de laatst gekende gegevens.',
+    sending: 'Je wijzigingen worden verstuurd.',
+    offline: 'Geen verbinding. Je ziet de laatst gekende gegevens.',
+    offlinePending: 'Geen verbinding. Je wijzigingen staan op dit toestel en worden verstuurd zodra er bereik is.',
+    denied: 'Geen toegang tot de gegevens. Vraag de beheerder om de databaseregels na te kijken.',
+    error: 'De verbinding met de database is weggevallen. Herlaad de app.',
+  },
+  syncDenied: 'Geen toegang tot de gegevens. Vraag de beheerder om de databaseregels na te kijken.',
+  syncFailed: 'Synchroniseren mislukt. Herlaad de app.',
+  saveFailed: (e) => (e && e.code === 'permission-denied'
+    ? 'Niet opgeslagen: geen toegang tot de database.'
+    : 'Niet opgeslagen. Probeer het opnieuw.'),
   saved: 'Opgeslagen',
+  savedOffline: 'Bewaard. Wordt verstuurd zodra er bereik is.',
 
   field: 'Veld',
   unknownCrop: 'Onbekend gewas',

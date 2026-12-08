@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  hasCounts, nextCount, zoomAround, screenToWorld, keepCenterOnResize, projectLatLon, isInsideBbox,
-  distanceKm, arrowHead, badgeOffsets,
+  hasCounts, nextCount, countOf, countChange, zoomAround, screenToWorld, keepCenterOnResize,
+  projectLatLon, isInsideBbox, distanceKm, arrowHead, badgeOffsets,
 } from '../../js/geometry.js';
 
 const close = (actual, expected, eps = 1e-9) => assert.ok(Math.abs(actual - expected) < eps, `${actual} != ${expected}`);
@@ -19,6 +19,25 @@ test('CNT_01_nextCount_NeverBelowZero', () => {
   assert.equal(nextCount(0, -1), 0);
   assert.equal(nextCount(undefined, 1), 1);
   assert.equal(nextCount(undefined, -1), 0);
+});
+
+test('CNT_04_countOf_ShowsZeroForMissingOrNegativeValues', () => {
+  // Two people lowering the same count at once can leave -1 in the database.
+  assert.equal(countOf({ hazen: 3 }, 'hazen'), 3);
+  assert.equal(countOf({}, 'hazen'), 0);
+  assert.equal(countOf(undefined, 'hazen'), 0);
+  assert.equal(countOf({ hazen: -1 }, 'hazen'), 0);
+  assert.equal(hasCounts({ hazen: -1, patrijzen: 1 }), true);
+});
+
+test('CNT_04_countChange_IsTheStepToSendAsIncrement', () => {
+  assert.equal(countChange(2, 1), 1);
+  assert.equal(countChange(2, -1), -1);
+  assert.equal(countChange(0, -1), 0, 'nothing to send at zero');
+  assert.equal(countChange(undefined, 1), 1);
+  // A negative stored value is repaired by the next press.
+  assert.equal(countChange(-1, 1), 2);
+  assert.equal(countChange(-1, -1), 1);
 });
 
 test('MAP_06_keepCenterOnResize_KeepsTheMiddleOfTheMap', () => {

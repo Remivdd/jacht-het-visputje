@@ -1,64 +1,107 @@
 // All Firestore access. These functions only read and write; checking edit rights
 // and telling the user what happened is up to the caller.
+//
+// Writes resolve only once the server has confirmed them, which without a connection
+// can take hours. Callers therefore never wait for a write before updating the screen:
+// the change is already in the local copy and shows up in the next snapshot. They only
+// handle a rejection (for example no access), see feedback.js.
 import {
-  db, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot,
+  db, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, increment,
 } from './firebase.js';
+
+const COLLECTIONS = ['fields', 'pins', 'drawings', 'water'];
+
+// Sync state per collection, plus the writes this page is still waiting for.
+const listState = Object.fromEntries(COLLECTIONS.map((name) => [name, { fromCache: true, hasPendingWrites: false, error: null }]));
+let waitingWrites = 0;
+let statusHandler = () => {};
+
+function emitStatus() {
+  const lists = Object.values(listState);
+  const failed = lists.find((l) => l.error);
+  statusHandler({
+    fromCache: lists.some((l) => l.fromCache),
+    pendingWrites: waitingWrites > 0 || lists.some((l) => l.hasPendingWrites),
+    error: failed ? failed.error : null,
+  });
+}
+
+/** Counts a write as waiting until the server answered, for the connection status. */
+function track(promise) {
+  waitingWrites += 1;
+  emitStatus();
+  const done = () => { waitingWrites -= 1; emitStatus(); };
+  promise.then(done, done);
+  return promise;
+}
+
+function listen(name, toData, onData, onError) {
+  let delivered = false;
+  onSnapshot(collection(db, name), { includeMetadataChanges: true }, (snap) => {
+    listState[name] = { fromCache: snap.metadata.fromCache, hasPendingWrites: snap.metadata.hasPendingWrites, error: null };
+    emitStatus();
+    // A snapshot that only changed its metadata (for example "now confirmed by the
+    // server") has no data changes; skip it so the map is not redrawn for nothing.
+    if (delivered && snap.docChanges().length === 0) return;
+    delivered = true;
+    onData(toData(snap));
+  }, (err) => {
+    listState[name] = { ...listState[name], error: err.code || 'unknown' };
+    emitStatus();
+    onError(name, err);
+  });
+}
 
 /**
  * Starts live sync of all collections. Each handler receives plain data:
  * fields and water as { id: data }, pins and drawings as [{ id, ...data }].
+ * `onStatus({ fromCache, pendingWrites, error })` follows the state of the sync (SYN-03).
  */
-export function subscribe({ onFields, onPins, onDrawings, onWater, onError }) {
-  onSnapshot(collection(db, 'fields'), (snap) => {
+export function subscribe({ onFields, onPins, onDrawings, onWater, onError, onStatus }) {
+  if (onStatus) statusHandler = onStatus;
+  const asMap = (pick) => (snap) => {
     const map = {};
-    snap.forEach((d) => { map[d.id] = d.data(); });
-    onFields(map);
-  }, (err) => onError('fields', err));
-
-  onSnapshot(collection(db, 'pins'), (snap) => {
-    onPins(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-  }, (err) => onError('pins', err));
-
-  onSnapshot(collection(db, 'drawings'), (snap) => {
-    onDrawings(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-  }, (err) => onError('drawings', err));
-
-  onSnapshot(collection(db, 'water'), (snap) => {
-    const map = {};
-    snap.forEach((d) => { map[d.id] = d.data().notes || ''; });
-    onWater(map);
-  }, (err) => onError('water', err));
+    snap.forEach((d) => { map[d.id] = pick(d.data()); });
+    return map;
+  };
+  const asList = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  listen('fields', asMap((d) => d), onFields, onError);
+  listen('pins', asList, onPins, onError);
+  listen('drawings', asList, onDrawings, onError);
+  listen('water', asMap((d) => d.notes || ''), onWater, onError);
+  emitStatus();
 }
 
-export function saveFieldCount(fieldId, species, value) {
-  return setDoc(doc(db, 'fields', fieldId), { [species]: value, updatedAt: new Date().toISOString() }, { merge: true });
+/** Adds `delta` to a count on the server, so counts from two phones add up (CNT-04). */
+export function changeFieldCount(fieldId, species, delta) {
+  return track(setDoc(doc(db, 'fields', fieldId), { [species]: increment(delta), updatedAt: new Date().toISOString() }, { merge: true }));
 }
 
 export function saveFieldNotes(fieldId, notes) {
-  return setDoc(doc(db, 'fields', fieldId), { notes }, { merge: true });
+  return track(setDoc(doc(db, 'fields', fieldId), { notes }, { merge: true }));
 }
 
 export function saveWaterNotes(waterId, notes) {
-  return setDoc(doc(db, 'water', waterId), { notes }, { merge: true });
+  return track(setDoc(doc(db, 'water', waterId), { notes }, { merge: true }));
 }
 
 export function createPin(type, desc, x, y) {
-  return addDoc(collection(db, 'pins'), { type, desc, x, y, createdAt: new Date().toISOString() });
+  return track(addDoc(collection(db, 'pins'), { type, desc, x, y, createdAt: new Date().toISOString() }));
 }
 
 export function updatePin(id, type, desc) {
-  return updateDoc(doc(db, 'pins', id), { type, desc });
+  return track(updateDoc(doc(db, 'pins', id), { type, desc }));
 }
 
 export function removePin(id) {
-  return deleteDoc(doc(db, 'pins', id));
+  return track(deleteDoc(doc(db, 'pins', id)));
 }
 
 /** Points are a list of { x, y }: Firestore does not allow nested arrays. */
 export function createDrawing(type, points, color) {
-  return addDoc(collection(db, 'drawings'), { type, points, color, createdAt: new Date().toISOString() });
+  return track(addDoc(collection(db, 'drawings'), { type, points, color, createdAt: new Date().toISOString() }));
 }
 
 export function removeDrawing(id) {
-  return deleteDoc(doc(db, 'drawings', id));
+  return track(deleteDoc(doc(db, 'drawings', id)));
 }

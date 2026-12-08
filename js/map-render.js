@@ -4,7 +4,7 @@ import { $, svgEl, setHref } from './dom.js';
 import { WORLD } from './world-data.js';
 import { state } from './state.js';
 import { SPECIES, SPECIES_COLORS, PIN_COLOR, PIN_TYPES } from './config.js';
-import { hasCounts, arrowHead, badgeOffsets } from './geometry.js';
+import { hasCounts, countOf, arrowHead, badgeOffsets } from './geometry.js';
 
 function imageLayer(tiles) {
   const g = svgEl('g');
@@ -88,13 +88,13 @@ export function renderBadges() {
   WORLD.fields.forEach((f) => {
     const d = state.fieldsData[f.id];
     if (!d || !hasCounts(d)) return;
-    const present = SPECIES.filter((k) => (d[k] || 0) > 0);
+    const present = SPECIES.filter((k) => countOf(d, k) > 0);
     const offsets = badgeOffsets(present.length, 42);
     present.forEach((k, i) => {
       const grp = svgEl('g', { transform: 'translate(' + (f.cx + offsets[i]) + ',' + f.cy + ')' });
       grp.appendChild(svgEl('circle', { r: 20, class: 'badge-circle', fill: SPECIES_COLORS[k] }));
       const t = svgEl('text', { class: 'badge-text', 'font-size': '20' });
-      t.textContent = d[k];
+      t.textContent = countOf(d, k);
       grp.appendChild(t);
       g.appendChild(grp);
     });

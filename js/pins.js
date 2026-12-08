@@ -8,36 +8,23 @@ import { setMode } from './mode.js';
 import { requireUnlock } from './lock.js';
 import { closeDrawToolbar } from './drawings.js';
 import { positionPopover, hidePopover } from './popover.js';
+import { reportFailure } from './feedback.js';
 import { createPin, updatePin as storeUpdatePin, removePin } from './store.js';
 
-async function addPin(type, desc, x, y) {
+function addPin(type, desc, x, y) {
   if (!state.unlocked) return;
-  try {
-    await createPin(type, desc, x, y);
-    toast(TEXT.pinPlaced);
-  } catch (e) {
-    console.warn(e);
-    toast(TEXT.saveFailed);
-  }
+  reportFailure(createPin(type, desc, x, y));
+  toast(TEXT.pinPlaced);
 }
 
-async function updatePin(id, type, desc) {
+function updatePin(id, type, desc) {
   if (!state.unlocked) return;
-  try {
-    await storeUpdatePin(id, type, desc);
-  } catch (e) {
-    console.warn(e);
-    toast(TEXT.saveFailed);
-  }
+  reportFailure(storeUpdatePin(id, type, desc));
 }
 
-async function deletePin(id) {
+function deletePin(id) {
   if (!state.unlocked) return;
-  try {
-    await removePin(id);
-  } catch (e) {
-    console.warn(e);
-  }
+  reportFailure(removePin(id));
 }
 
 function iconRowHtml(selectedKey) {
@@ -78,11 +65,18 @@ export function showPinPopover(p, cx, cy) {
   const pop = $('#popover');
   const meta = PIN_TYPES[p.type] || PIN_TYPES.opmerking;
   pop.innerHTML = '<div class="lbl">' + meta.label + '</div>'
-    + '<div id="pinDescView" style="white-space:pre-wrap">' + (p.desc ? p.desc.replace(/</g, '&lt;') : '<span style="color:var(--ink-dim)">' + TEXT.noDescription + '</span>') + '</div>'
+    + '<div id="pinDescView" style="white-space:pre-wrap"></div>'
     + (state.unlocked ? '<div style="display:flex;gap:6px">'
       + '<button class="save" id="pinEditBtn">' + TEXT.edit + '</button>'
       + '<button class="del" id="pinDelBtn">' + TEXT.delete + '</button>'
       + '</div>' : '');
+  const descView = pop.querySelector('#pinDescView');
+  if (p.desc) {
+    descView.textContent = p.desc;
+  } else {
+    descView.textContent = TEXT.noDescription;
+    descView.style.color = 'var(--ink-dim)';
+  }
   const delBtn = pop.querySelector('#pinDelBtn');
   const editBtn = pop.querySelector('#pinEditBtn');
   if (delBtn) delBtn.onclick = () => { hidePopover(); deletePin(p.id); };
@@ -90,8 +84,9 @@ export function showPinPopover(p, cx, cy) {
     editBtn.onclick = () => {
       pop.innerHTML = '<div class="lbl">' + TEXT.editPin + '</div>'
         + iconRowHtml(p.type)
-        + '<textarea class="notes-field" id="editPinDesc">' + (p.desc || '').replace(/</g, '&lt;') + '</textarea>'
+        + '<textarea class="notes-field" id="editPinDesc"></textarea>'
         + '<button class="save" id="editPinSave">' + TEXT.save + '</button>';
+      pop.querySelector('#editPinDesc').value = p.desc || '';
       const getIcon = wireIconRow(pop, p.type);
       pop.querySelector('#editPinSave').onclick = () => {
         updatePin(p.id, getIcon(), pop.querySelector('#editPinDesc').value);

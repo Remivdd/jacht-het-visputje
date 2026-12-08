@@ -78,6 +78,37 @@ h1{
   text-transform:uppercase;
   color:var(--accent-strong);
 }
+/* connection status (SYN-03) */
+.sync-chip{
+  margin-left:auto;
+  align-self:center;
+  display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--font-mono);
+  font-size:12px;
+  line-height:1;
+  color:var(--ink-dim);
+  border:1px solid var(--line);
+  border-radius:999px;
+  padding:5px 10px;
+  white-space:nowrap;
+  background:transparent;
+  cursor:pointer;
+}
+.sync-chip::before{
+  content:"";
+  width:8px;height:8px;border-radius:50%;
+  background:var(--ink-dim);
+}
+.sync-chip[data-state="ok"]::before{background:var(--accent)}
+.sync-chip[data-state="sending"]::before{background:var(--accent-2)}
+.sync-chip[data-state="offline"],
+.sync-chip[data-state="offlinePending"]{color:var(--accent-2);border-color:var(--accent-2)}
+.sync-chip[data-state="offline"]::before,
+.sync-chip[data-state="offlinePending"]::before{background:var(--accent-2)}
+.sync-chip[data-state="denied"],
+.sync-chip[data-state="error"]{color:var(--danger);border-color:var(--danger);font-weight:600}
+.sync-chip[data-state="denied"]::before,
+.sync-chip[data-state="error"]::before{background:var(--danger)}
 .subtitle{
   font-size:13.5px;
   color:var(--ink-dim);

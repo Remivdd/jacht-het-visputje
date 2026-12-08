@@ -5,6 +5,7 @@ import { state } from './state.js';
 import { TEXT } from './texts.js';
 import { toast } from './toast.js';
 import { deleteDrawing } from './drawings.js';
+import { reportFailure, savedMessage } from './feedback.js';
 import { saveWaterNotes } from './store.js';
 
 export function positionPopover(pop, cx, cy, w) {
@@ -33,17 +34,13 @@ export function showWaterPopover(id, cx, cy) {
   const pop = $('#popover');
   const note = state.waterNotes[id] || '';
   pop.innerHTML = '<div class="lbl">' + TEXT.pond + '</div>'
-    + '<textarea class="notes-field" id="waterNoteInput" placeholder="' + TEXT.pondPlaceholder + '">' + note.replace(/</g, '&lt;') + '</textarea>'
+    + '<textarea class="notes-field" id="waterNoteInput" placeholder="' + TEXT.pondPlaceholder + '"></textarea>'
     + '<button class="save" id="waterNoteSave" style="align-self:flex-end">' + TEXT.save + '</button>';
-  pop.querySelector('#waterNoteSave').onclick = async () => {
-    try {
-      await saveWaterNotes(id, pop.querySelector('#waterNoteInput').value);
-      hidePopover();
-      toast(TEXT.saved);
-    } catch (e) {
-      console.warn(e);
-      toast(TEXT.saveFailed);
-    }
+  pop.querySelector('#waterNoteInput').value = note;
+  pop.querySelector('#waterNoteSave').onclick = () => {
+    reportFailure(saveWaterNotes(id, pop.querySelector('#waterNoteInput').value));
+    hidePopover();
+    toast(savedMessage());
   };
   positionPopover(pop, cx, cy, 220);
 }

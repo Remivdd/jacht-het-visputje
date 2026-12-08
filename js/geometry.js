@@ -1,13 +1,29 @@
 // Pure functions: no DOM, no Firestore. Covered by tests/unit/geometry.test.js.
 
 /** True when a field document has at least one animal counted. */
+/** The count to show for a species: never missing and never below zero. */
+export function countOf(d, species) {
+  const n = Number(d && d[species]);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 export function hasCounts(d) {
-  return (d.hazen || 0) + (d.patrijzen || 0) + (d.fazanten || 0) > 0;
+  return countOf(d, 'hazen') + countOf(d, 'patrijzen') + countOf(d, 'fazanten') > 0;
 }
 
 /** New count after pressing + or -. A count never goes below zero (CNT-01). */
 export function nextCount(current, delta) {
   return Math.max(0, (current || 0) + delta);
+}
+
+/**
+ * The step to send as an atomic increment after pressing + or - (CNT-04).
+ * `stored` is the value as synced, which can be negative when two people lowered the
+ * same count at once; the next press then repairs it. 0 means there is nothing to send.
+ */
+export function countChange(stored, delta) {
+  const raw = Number.isFinite(stored) ? stored : 0;
+  return nextCount(Math.max(0, raw), delta) - raw;
 }
 
 /**

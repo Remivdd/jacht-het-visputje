@@ -5,25 +5,17 @@ import { TEXT } from './texts.js';
 import { toast } from './toast.js';
 import { setMode } from './mode.js';
 import { requireUnlock } from './lock.js';
+import { reportFailure } from './feedback.js';
 import { createDrawing, removeDrawing } from './store.js';
 
-export async function addDrawing(type, points) {
+export function addDrawing(type, points) {
   if (!state.unlocked) return;
-  try {
-    await createDrawing(type, points, state.drawColor);
-  } catch (e) {
-    console.warn(e);
-    toast(TEXT.saveFailed);
-  }
+  reportFailure(createDrawing(type, points, state.drawColor));
 }
 
-export async function deleteDrawing(id) {
+export function deleteDrawing(id) {
   if (!state.unlocked) return;
-  try {
-    await removeDrawing(id);
-  } catch (e) {
-    console.warn(e);
-  }
+  reportFailure(removeDrawing(id));
 }
 
 // An arrow is drawn with two taps (start, end) instead of a drag: that works the same

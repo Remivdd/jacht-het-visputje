@@ -4,13 +4,11 @@ import { WORLD } from './world-data.js';
 import { state } from './state.js';
 import { TEXT } from './texts.js';
 import { SPECIES, SPECIES_COLORS, TERRITORY_NAMES } from './config.js';
-import { nextCount } from './geometry.js';
-import { toast } from './toast.js';
+import { countOf, countChange, nextCount } from './geometry.js';
 import { requireUnlock } from './lock.js';
 import { openDrawToolbar } from './drawings.js';
-import { saveFieldCount, saveFieldNotes } from './store.js';
-
-const EMPTY_FIELD = { hazen: 0, patrijzen: 0, fazanten: 0 };
+import { reportFailure } from './feedback.js';
+import { changeFieldCount, saveFieldNotes } from './store.js';
 
 export function onFieldTap(id) {
   if (state.mode !== 'view') return;
@@ -33,25 +31,36 @@ function openSheet(id) {
 
 /** Shows the stored counts and description of a field in the panel. */
 export function fillSheetFromData(id) {
-  const d = state.fieldsData[id] || { ...EMPTY_FIELD, notes: '' };
+  const d = state.fieldsData[id] || {};
   SPECIES.forEach((k) => {
     const val = document.querySelector('.stepper[data-field="' + k + '"] .val');
-    if (val) val.textContent = d[k] || 0;
+    if (val) val.textContent = countOf(d, k);
   });
-  $('#fieldNotes').value = d.notes || '';
+  // Someone typing keeps what they typed; a change from elsewhere shows up afterwards (L7).
+  const notes = $('#fieldNotes');
+  if (document.activeElement !== notes) notes.value = d.notes || '';
 }
 
-async function saveNotes() {
-  if (!state.selectedFieldId) return;
-  const cur = state.fieldsData[state.selectedFieldId] || EMPTY_FIELD;
+function saveNotes() {
+  const id = state.selectedFieldId;
+  if (!id) return;
   const notes = $('#fieldNotes').value;
-  if ((cur.notes || '') === notes) return;
-  try {
-    await saveFieldNotes(state.selectedFieldId, notes);
-  } catch (e) {
-    console.warn(e);
-    toast(TEXT.saveFailed);
-  }
+  if (((state.fieldsData[id] || {}).notes || '') === notes) return;
+  reportFailure(saveFieldNotes(id, notes));
+}
+
+function changeCount(species, delta) {
+  const id = state.selectedFieldId;
+  const step = countChange((state.fieldsData[id] || {})[species], delta);
+  if (step === 0) return;
+  const val = document.querySelector('.stepper[data-field="' + species + '"] .val');
+  val.textContent = nextCount(countOf(state.fieldsData[id], species), delta);
+  // Without a connection this stays pending until it is back; the local copy already
+  // has the new count, so the screen does not wait. If the change is refused, show
+  // what is really stored again.
+  reportFailure(changeFieldCount(id, species, step), () => {
+    if (state.selectedFieldId === id) fillSheetFromData(id);
+  });
 }
 
 export function closeSheet() {
@@ -91,18 +100,9 @@ export function initSheet() {
   });
 
   document.querySelectorAll('.stepper button').forEach((btn) => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       if (!state.selectedFieldId || !state.unlocked) return;
-      const species = btn.parentElement.dataset.field;
-      const cur = state.fieldsData[state.selectedFieldId] || EMPTY_FIELD;
-      const next = nextCount(cur[species], Number(btn.dataset.d));
-      btn.parentElement.querySelector('.val').textContent = next;
-      try {
-        await saveFieldCount(state.selectedFieldId, species, next);
-      } catch (e) {
-        console.warn(e);
-        toast(TEXT.saveFailed);
-      }
+      changeCount(btn.parentElement.dataset.field, Number(btn.dataset.d));
     });
   });
 }
