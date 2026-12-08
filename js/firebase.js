@@ -31,10 +31,11 @@ auth.languageCode = 'nl';
 
 // Tests only: ?emulator=127.0.0.1:8080 talks to a local Firestore emulator, and to the
 // Auth emulator on port 9099 of the same host, instead of the real project. Only
-// accepted on localhost, so a shared link can never send someone's data elsewhere.
-const emulator = new URLSearchParams(location.search).get('emulator');
-if (emulator && ['localhost', '127.0.0.1'].includes(location.hostname)) {
-  const [host, port] = emulator.split(':');
-  connectFirestoreEmulator(db, host, Number(port));
-  connectAuthEmulator(auth, 'http://' + host + ':9099', { disableWarnings: true });
+// accepted when both the app and the emulator run on this computer, so a link can never
+// send someone's data or password to another machine.
+const THIS_COMPUTER = ['localhost', '127.0.0.1'];
+const [emulatorHost, emulatorPort] = (new URLSearchParams(location.search).get('emulator') || '').split(':');
+if (THIS_COMPUTER.includes(location.hostname) && THIS_COMPUTER.includes(emulatorHost)) {
+  connectFirestoreEmulator(db, emulatorHost, Number(emulatorPort));
+  connectAuthEmulator(auth, 'http://' + emulatorHost + ':9099', { disableWarnings: true });
 }
