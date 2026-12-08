@@ -1,0 +1,10 @@
+{
+  "name": "jacht-het-visputje",
+  "private": true,
+  "description": "Kaart-app voor de jacht Het Visputje. Geen build-stap: dit bestand dient alleen om de tests te starten.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "e2e": "node tests/e2e/scenario.cjs . test-results/e2e"
+  }
+}
