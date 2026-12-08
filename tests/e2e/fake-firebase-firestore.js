@@ -16,6 +16,13 @@ function createDb() {
   return { collections, listeners: [], writes: [], nextId: 1 };
 }
 
+// Helpers for the test script (not part of the Firestore API).
+db.dump = () => Object.fromEntries(Object.entries(db.collections).map(([n, m]) => [n, Object.fromEntries(m)]));
+db.remoteSet = (name, id, data) => {
+  coll(name).set(id, { ...(coll(name).get(id) || {}), ...structuredClone(data) });
+  notify(name);
+};
+
 function coll(name) {
   if (!db.collections[name]) db.collections[name] = new Map();
   return db.collections[name];
@@ -29,7 +36,14 @@ function deniedError() {
 
 function snapshotOf(name) {
   const docs = [...coll(name).entries()].map(([id, data]) => ({ id, data: () => structuredClone(data) }));
-  return { docs, forEach: (fn) => docs.forEach(fn), size: docs.length };
+  return {
+    docs,
+    forEach: (fn) => docs.forEach(fn),
+    size: docs.length,
+    // Every fake snapshot is a real change, confirmed by the "server".
+    docChanges: () => docs.map((d) => ({ type: 'modified', doc: d })),
+    metadata: { fromCache: false, hasPendingWrites: false },
+  };
 }
 
 function notify(name) {
@@ -58,6 +72,22 @@ export function getFirestore(app) {
   return { app };
 }
 
+export function initializeFirestore(app, settings) {
+  return { app, settings };
+}
+
+export function persistentLocalCache(settings) {
+  return { kind: 'persistent', ...settings };
+}
+
+export function persistentMultipleTabManager() {
+  return { kind: 'multipleTabs' };
+}
+
+export function connectFirestoreEmulator() {
+  throw new Error('The fake database cannot connect to an emulator');
+}
+
 export function collection(_db, name) {
   return { kind: 'collection', name };
 }
@@ -70,7 +100,10 @@ export function increment(n) {
   return { __increment: n };
 }
 
-export function onSnapshot(ref, next, error) {
+export function onSnapshot(ref, ...args) {
+  // onSnapshot(ref, next, error) or onSnapshot(ref, options, next, error)
+  if (typeof args[0] !== 'function') args.shift();
+  const [next, error] = args;
   if (globalThis.__FAKE_DENIED) {
     queueMicrotask(() => error && error(deniedError()));
     return () => {};

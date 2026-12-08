@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "test": "node --test \"tests/unit/*.test.js\"",
-    "e2e": "node tests/e2e/scenario.cjs . test-results/e2e"
+    "e2e": "node tests/e2e/scenario.cjs . test-results/e2e",
+    "e2e:emulator": "npx --yes firebase-tools@15.38.1 emulators:exec --only firestore --project demo-visputje \"node tests/e2e/scenario.cjs . test-results/e2e-emulator --emulator=127.0.0.1:8080\""
+  },
+  "devDependencies": {
+    "firebase": "10.13.0"
   }
 }

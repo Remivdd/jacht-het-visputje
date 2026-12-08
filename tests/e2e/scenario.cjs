@@ -1,8 +1,18 @@
-// Browser walkthrough of the main user flows, against the fake Firestore.
-// Takes a screenshot after each step and saves every write the app attempted.
-// Used to check that a refactor changes nothing visible (compare two runs).
+// Browser walkthrough of the main user flows. Takes a screenshot after each step,
+// checks the expected behaviour and the final database content, and lists every
+// problem in problems.txt. Exit code 1 when there is a problem.
 //
-// Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [--no-fonts] [--google-fonts] [--denied]
+// Two database modes, neither touches the real Firestore:
+//   default            in-memory fake (tests/e2e/fake-firebase-*.js), no setup needed
+//   --emulator=H:P     the real Firebase SDK (from node_modules/firebase or --sdk=DIR)
+//                      against a Firestore emulator, e.g. started with
+//                      npx firebase-tools emulators:exec --only firestore "..."
+// Extra flags:
+//   --denied           fake database that refuses everything: checks the error handling
+//   --no-fonts         block the font files (to compare runs pixel by pixel)
+//   --google-fonts     allow Google Fonts (to compare with old versions)
+//
+// Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [flags]
 // Needs Playwright with Chromium (require('playwright')).
 
 const http = require('node:http');
@@ -12,16 +22,19 @@ const { chromium } = require('playwright');
 
 const [, , appDirArg, outDirArg, ...flags] = process.argv;
 if (!appDirArg || !outDirArg) {
-  console.error('Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [--no-fonts] [--google-fonts] [--denied]');
+  console.error('Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [flags]');
   process.exit(2);
 }
+const flag = (name) => flags.includes('--' + name);
+const flagValue = (name) => (flags.find((f) => f.startsWith('--' + name + '=')) || '').split('=')[1];
+
 const appDir = path.resolve(appDirArg);
 const outDir = path.resolve(outDirArg);
-const noFonts = flags.includes('--no-fonts');
-// Allow Google Fonts, to compare with versions that still load fonts from Google.
-const googleFonts = flags.includes('--google-fonts');
-const denied = flags.includes('--denied');
+const emulator = flagValue('emulator');
+const sdkDir = path.resolve(flagValue('sdk') || path.join(__dirname, '..', '..', 'node_modules', 'firebase'));
+const denied = flag('denied');
 const fakeDir = __dirname;
+const PROJECT = 'jacht-visputje';
 
 const MIME = {
   // Same charset as GitHub Pages and Firebase Hosting send.
@@ -45,8 +58,10 @@ function serve(root) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
-// Test data: one counted field, one pin, an arrow, a dot and a pond note.
+// ---------- test data ----------
+
 const FIELD = { id: 'v11', x: 6170, y: 8579 };
+const POND = { id: 'w1', x: 6015, y: 9925 };
 const SEED = {
   fields: { v11: { hazen: 2, patrijzen: 1, fazanten: 0, notes: 'Testveld' } },
   pins: { p1: { type: 'hoogzit', desc: 'Hoogzit noord', x: FIELD.x + 160, y: FIELD.y - 120, createdAt: '2026-09-20T10:00:00.000Z' } },
@@ -56,31 +71,142 @@ const SEED = {
   },
   water: { w1: { notes: 'Vijver aan de hoeve' } },
 };
-const POND = { id: 'w1', x: 6015, y: 9925 };
+
+// What the database must hold at the end of the walkthrough. Auto ids and timestamps
+// are left out; pins and drawings are compared without their id.
+const EXPECTED = {
+  fields: { v11: { hazen: 3, patrijzen: 0, fazanten: 1, notes: 'Testveld, maïs geoogst' } },
+  pins: [{ type: 'gevaar', desc: 'Prikkeldraad <laag>' }],
+  drawings: [
+    { type: 'arrow', color: '#2563eb' },
+    { type: 'arrow', color: '#eab308' },
+    { type: 'dot', color: '#eab308' },
+  ],
+  water: { w1: { notes: 'Vijver aan de hoeve, 2 m diep' } },
+};
+
+// ---------- Firestore emulator over REST (admin access, bypasses the rules) ----------
+
+const restBase = () => 'http://' + emulator + '/v1/projects/' + PROJECT + '/databases/(default)/documents';
+const ADMIN = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+
+function toValue(v) {
+  if (v === null) return { nullValue: null };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
+  if (typeof v === 'object') return { mapValue: { fields: toFields(v) } };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  return { stringValue: String(v) };
+}
+function toFields(obj) {
+  return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, toValue(v)]));
+}
+function fromValue(v) {
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromValue);
+  if ('mapValue' in v) return fromFields(v.mapValue.fields || {});
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  return v.stringValue;
+}
+function fromFields(fields) {
+  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, fromValue(v)]));
+}
+
+async function emulatorReset() {
+  const url = 'http://' + emulator + '/emulator/v1/projects/' + PROJECT + '/databases/(default)/documents';
+  const res = await fetch(url, { method: 'DELETE' });
+  if (!res.ok) throw new Error('Could not clear the emulator: HTTP ' + res.status);
+}
+async function emulatorSet(collection, id, data, fieldPaths) {
+  const mask = fieldPaths ? '?' + fieldPaths.map((f) => 'updateMask.fieldPaths=' + f).join('&') : '';
+  const res = await fetch(restBase() + '/' + collection + '/' + id + mask, {
+    method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields: toFields(data) }),
+  });
+  if (!res.ok) throw new Error('Could not write ' + collection + '/' + id + ': HTTP ' + res.status);
+}
+async function emulatorDump() {
+  const out = {};
+  for (const name of ['fields', 'pins', 'drawings', 'water']) {
+    const res = await fetch(restBase() + '/' + name + '?pageSize=300', { headers: ADMIN });
+    const body = await res.json();
+    out[name] = Object.fromEntries((body.documents || []).map((d) => [d.name.split('/').pop(), fromFields(d.fields || {})]));
+  }
+  return out;
+}
+
+// ---------- comparing the final database ----------
+
+function checkFinalDb(db, problems) {
+  const pick = (obj, keys) => Object.fromEntries(keys.map((k) => [k, obj[k]]));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const name of ['fields', 'water']) {
+    for (const [id, expected] of Object.entries(EXPECTED[name])) {
+      const actual = db[name] && db[name][id] ? pick(db[name][id], Object.keys(expected)) : undefined;
+      if (!same(actual, expected)) problems.push('db: ' + name + '/' + id + ' is ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected));
+    }
+  }
+  for (const name of ['pins', 'drawings']) {
+    const keys = Object.keys(EXPECTED[name][0]);
+    const sortKey = (o) => JSON.stringify(o);
+    const actual = Object.values(db[name] || {}).map((d) => pick(d, keys)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+    const expected = [...EXPECTED[name]].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+    if (!same(actual, expected)) problems.push('db: ' + name + ' is ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected));
+  }
+}
+
+// ---------- the walkthrough ----------
 
 async function main() {
   fs.mkdirSync(outDir, { recursive: true });
+  for (const f of fs.readdirSync(outDir)) if (f.endsWith('.png')) fs.unlinkSync(path.join(outDir, f));
   const server = await serve(appDir);
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
+    // Somewhere in Ieper, outside the hunting grounds: for the distance message.
+    geolocation: { latitude: 50.8503, longitude: 2.8851 }, permissions: ['geolocation'],
+  });
+  const page = await context.newPage();
   const problems = [];
+  const check = (ok, message) => { if (!ok) problems.push('check: ' + message); };
   page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 
-  await page.addInitScript(([seed, isDenied]) => {
-    globalThis.__FAKE_SEED = seed;
-    globalThis.__FAKE_DENIED = isDenied;
-  }, [SEED, denied]);
-  await page.route('https://www.gstatic.com/firebasejs/**', (route) => {
-    const name = route.request().url().endsWith('firebase-app.js') ? 'fake-firebase-app.js' : 'fake-firebase-firestore.js';
-    route.fulfill({ path: path.join(fakeDir, name), contentType: 'text/javascript' });
-  });
-  if (!googleFonts) {
+  // Track tile requests, so screenshots wait until the aerial photos are in.
+  const pendingImages = new Set();
+  page.on('request', (r) => { if (r.resourceType() === 'image') pendingImages.add(r); });
+  page.on('requestfinished', (r) => pendingImages.delete(r));
+  page.on('requestfailed', (r) => pendingImages.delete(r));
+
+  if (emulator) {
+    const sdkVersion = JSON.parse(fs.readFileSync(path.join(sdkDir, 'package.json'), 'utf8')).version;
+    await page.route('https://www.gstatic.com/firebasejs/**', (route) => {
+      const url = route.request().url();
+      if (!url.includes('/' + sdkVersion + '/')) problems.push('sdk: app asks ' + url + ' but the test SDK is ' + sdkVersion);
+      route.fulfill({ path: path.join(sdkDir, url.split('/').pop()), contentType: 'text/javascript' });
+    });
+    await emulatorReset();
+    for (const [name, docs] of Object.entries(SEED)) {
+      for (const [id, data] of Object.entries(docs)) await emulatorSet(name, id, data);
+    }
+  } else {
+    await page.addInitScript(([seed, isDenied]) => {
+      globalThis.__FAKE_SEED = seed;
+      globalThis.__FAKE_DENIED = isDenied;
+    }, [SEED, denied]);
+    await page.route('https://www.gstatic.com/firebasejs/**', (route) => {
+      const name = route.request().url().endsWith('firebase-app.js') ? 'fake-firebase-app.js' : 'fake-firebase-firestore.js';
+      route.fulfill({ path: path.join(fakeDir, name), contentType: 'text/javascript' });
+    });
+  }
+  if (!flag('google-fonts')) {
     await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
     await page.route('https://fonts.gstatic.com/**', (r) => r.abort());
   }
-  if (noFonts) await page.route('**/*.woff2', (r) => r.abort());
+  if (flag('no-fonts')) await page.route('**/*.woff2', (r) => r.abort());
 
   let step = 0;
   async function shot(name) {
@@ -120,131 +246,236 @@ async function main() {
     await page.mouse.click(p.x, p.y);
     await page.waitForTimeout(150);
   }
+  // Waits until no image is loading any more, then a little longer for decoding.
   async function settle(ms) {
-    await page.waitForLoadState('networkidle');
+    const until = Date.now() + 15000;
+    while (pendingImages.size && Date.now() < until) await page.waitForTimeout(100);
     await page.waitForTimeout(ms);
   }
+  const text = (selector) => page.textContent(selector).then((t) => (t || '').trim());
+  async function waitForText(selector, pattern, timeout = 8000) {
+    const until = Date.now() + timeout;
+    let last = '';
+    while (Date.now() < until) {
+      last = await page.textContent(selector).catch(() => '') || '';
+      if (pattern.test(last)) return true;
+      await page.waitForTimeout(100);
+    }
+    problems.push('check: ' + selector + ' shows "' + last.trim() + '", expected ' + pattern);
+    return false;
+  }
+  // A change made on another device, while this one is open.
+  async function remoteChange(collection, id, data) {
+    if (emulator) {
+      await emulatorSet(collection, id, data, Object.keys(data));
+    } else {
+      await page.evaluate(([c, i, d]) => globalThis.__fakeDb.remoteSet(c, i, d), [collection, id, data]);
+    }
+  }
+  async function unlockWithCode() {
+    await page.fill('#lockInput', '1379');
+    await page.click('#lockOk');
+    await page.waitForTimeout(300);
+  }
 
-  await page.goto(base);
-  // Large aerial tiles keep decoding after the network is idle: give them time.
-  await settle(2000);
+  await page.goto(base + (emulator ? '?emulator=' + emulator : ''));
+  await settle(1500);
   await shot('start');
 
-  await page.click('.tab[data-id="10200072"]');
-  await settle(2000);
-  await shot('jachtgebied');
-
-  await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
-  await settle(300);
-  await shot('ingezoomd');
-
-  await tapWorld(FIELD.x, FIELD.y);
-  await page.waitForTimeout(300);
-  await shot('veldpaneel');
-
-  await page.click('#sheetAnimalsBtn');
-  await shot('telling-vergrendeld');
-
-  // On a phone the open field panel covers the lock button: close it first.
-  await page.click('#sheetClose');
-  await page.waitForTimeout(300);
-  await page.click('#fabLock');
-  await page.fill('#lockInput', '0000');
-  await page.click('#lockOk');
-  await shot('foute-code');
-  await page.fill('#lockInput', '1379');
-  await page.click('#lockOk');
-  await page.waitForTimeout(2500);
-  await shot('ontgrendeld');
-  await tapWorld(FIELD.x, FIELD.y);
-  await page.waitForTimeout(300);
-  await page.click('#sheetAnimalsBtn');
-
-  await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
-  await page.click('.stepper[data-field="fazanten"] button[data-d="1"]');
-  await page.click('.stepper[data-field="patrijzen"] button[data-d="-1"]');
-  await page.click('.stepper[data-field="patrijzen"] button[data-d="-1"]');
-  await page.waitForTimeout(300);
-  await shot('geteld');
-
-  await page.fill('#fieldNotes', 'Testveld, maïs geoogst');
-  await page.waitForTimeout(800);
-  await page.click('#sheetClose');
-  await page.waitForTimeout(400);
-  await shot('paneel-dicht');
-
-  await page.click('#fabPin');
-  await page.waitForTimeout(2500);
-  await tapWorld(FIELD.x - 200, FIELD.y - 200);
-  await page.click('.icon-choice[data-icon="gevaar"]');
-  await page.fill('#newPinDesc', 'Prikkeldraad <laag>');
-  await shot('nieuwe-pin');
-  await page.click('#newPinSave');
-  await page.waitForTimeout(2500);
-  await shot('pin-geplaatst');
-
-  await page.click('#fabDraw');
-  await page.click('.swatch[data-color="#eab308"]');
-  await page.click('#optArrow');
-  await tapWorld(FIELD.x - 150, FIELD.y + 100);
-  await page.waitForTimeout(2500);
-  await shot('pijl-begin');
-  await tapWorld(FIELD.x + 150, FIELD.y - 50);
-  await page.click('#optDot');
-  await tapWorld(FIELD.x - 250, FIELD.y - 20);
-  await page.click('#closeDraw');
-  await page.waitForTimeout(300);
-  await shot('getekend');
-
-  await tapWorld(SEED.pins.p1.x, SEED.pins.p1.y);
-  await shot('pin-popover');
-  await page.click('#pinEditBtn');
-  await page.waitForTimeout(200);
-  if (await page.isVisible('#editPinDesc')) {
-    await page.fill('#editPinDesc', 'Hoogzit noord, ladder los');
-    await page.click('#editPinSave');
-    await page.waitForTimeout(300);
+  if (denied) {
+    // ---------- the database refuses everything ----------
+    await waitForText('#syncStatus', /Geen toegang/);
+    await page.click('.tab[data-id="10200072"]');
+    await settle(800);
+    await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.click('#sheetAnimalsBtn');
+    await page.click('#unlockHint');
+    await unlockWithCode();
+    await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
+    await waitForText('#toast', /geen toegang/i);
+    await shot('geweigerd');
+    check(await text('.stepper[data-field="hazen"] .val') === '0', 'count goes back to 0 when saving is refused');
   } else {
-    problems.push('flow: pin edit popover closes immediately after "Bewerken"');
+    await waitForText('#syncStatus', /Verbonden/);
+
+    await page.click('.tab[data-id="10200072"]');
+    await settle(1500);
+    await shot('jachtgebied');
+
+    await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+    await settle(300);
+    await shot('ingezoomd');
+
+    // MAP-06: the map stays where it is when the screen gets smaller (keyboard opens).
+    const before = await toScreen(FIELD.x, FIELD.y);
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.waitForTimeout(300);
+    const during = await toScreen(FIELD.x, FIELD.y);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    const after = await toScreen(FIELD.x, FIELD.y);
+    check(during.scale === before.scale, 'zoom unchanged after resize (MAP-06)');
+    check(Math.abs(after.x - before.x) < 1 && Math.abs(after.y - before.y) < 1, 'map back in place after resize (MAP-06)');
+
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    await shot('veldpaneel');
+
+    await page.click('#sheetAnimalsBtn');
+    await shot('telling-vergrendeld');
+
+    // M6: unlocking is possible from inside the field panel.
+    await page.click('#unlockHint');
+    await page.fill('#lockInput', '0000');
+    await page.click('#lockOk');
+    await shot('foute-code');
+    await unlockWithCode();
+    check(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]'), 'counter buttons visible after unlocking from the panel');
+    await shot('ontgrendeld');
+
+    await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
+    await page.click('.stepper[data-field="fazanten"] button[data-d="1"]');
+    await page.click('.stepper[data-field="patrijzen"] button[data-d="-1"]');
+    await page.click('.stepper[data-field="patrijzen"] button[data-d="-1"]');
+    await page.waitForTimeout(500);
+    check(await text('.stepper[data-field="patrijzen"] .val') === '0', 'count stays at 0');
+    await shot('geteld');
+
+    // L7: a change from another device must not wipe what is being typed.
+    await page.click('#fieldNotes');
+    await page.fill('#fieldNotes', 'Testveld, maïs');
+    await remoteChange('fields', FIELD.id, { patrijzen: 0 });
+    await page.waitForTimeout(300);
+    await page.type('#fieldNotes', ' geoogst');
+    await page.waitForTimeout(800);
+    check(await page.inputValue('#fieldNotes') === 'Testveld, maïs geoogst', 'typed description kept during sync (L7)');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(400);
+    await shot('paneel-dicht');
+
+    await page.click('#fabPin');
+    await page.waitForTimeout(300);
+    await tapWorld(FIELD.x - 200, FIELD.y - 200);
+    await page.click('.icon-choice[data-icon="gevaar"]');
+    await page.fill('#newPinDesc', 'Prikkeldraad <laag>');
+    await shot('nieuwe-pin');
+    await page.click('#newPinSave');
+    await page.waitForTimeout(600);
+    check(!(await page.isVisible('#popover')), 'new pin popover closes after placing');
+    await shot('pin-geplaatst');
+    await tapWorld(FIELD.x - 200, FIELD.y - 200);
+    check(await text('#pinDescView') === 'Prikkeldraad <laag>', 'pin description shown as plain text');
+    await page.mouse.click(30, 700);
+    await page.waitForTimeout(200);
+
+    await page.click('#fabDraw');
+    const toolbar = await page.locator('#drawToolbar').boundingBox();
+    check(toolbar && toolbar.height <= 140, 'draw toolbar at most 140 px high on a phone, is ' + (toolbar && Math.round(toolbar.height)) + ' (L6)');
+    await page.click('.swatch[data-color="#eab308"]');
+    await page.click('#optArrow');
+    await tapWorld(FIELD.x - 150, FIELD.y + 100);
+    await page.waitForTimeout(300);
+    await shot('pijl-begin');
+    await tapWorld(FIELD.x + 150, FIELD.y - 50);
+    await page.click('#optDot');
+    await tapWorld(FIELD.x - 250, FIELD.y - 20);
+    await page.click('#closeDraw');
+    await page.waitForTimeout(500);
+    await shot('getekend');
+
+    // M5: editing a pin works.
+    await tapWorld(SEED.pins.p1.x, SEED.pins.p1.y);
+    await shot('pin-popover');
+    await page.click('#pinEditBtn');
+    await page.waitForTimeout(200);
+    check(await page.isVisible('#editPinDesc'), 'pin edit form stays open after "Bewerken" (M5)');
+    if (await page.isVisible('#editPinDesc')) {
+      await page.fill('#editPinDesc', 'Hoogzit noord, ladder los');
+      await page.click('#editPinSave');
+      await page.waitForTimeout(500);
+    }
+    await tapWorld(SEED.pins.p1.x, SEED.pins.p1.y);
+    check(await text('#pinDescView') === 'Hoogzit noord, ladder los', 'pin description updated (M5)');
+    await shot('pin-bewerkt');
+    await page.click('#pinDelBtn');
+    await page.waitForTimeout(500);
+    await shot('pin-verwijderd');
+
+    await tapWorld(SEED.drawings.d2.points[0].x, SEED.drawings.d2.points[0].y);
+    await shot('tekening-popover');
+    await page.click('#popover .del');
+    await page.waitForTimeout(500);
+
+    await page.click('#fabLock');
+    await page.waitForTimeout(300);
+    await page.click('#zoomFit');
+    await settle(300);
+    await focus(POND.x, POND.y, 2, { x: 195, y: 420 });
+    await settle(300);
+    await tapWorld(POND.x, POND.y);
+    await shot('vijver');
+    await page.fill('#waterNoteInput', 'Vijver aan de hoeve, 2 m diep');
+    await page.click('#waterNoteSave');
+    await page.waitForTimeout(500);
+    check(!(await page.isVisible('#popover')), 'pond popover closes after saving');
+
+    await page.click('#infoToggle');
+    await shot('legende');
+    await page.click('#infoToggle');
+
+    // L8: distances with a decimal comma.
+    await page.click('#fabLoc');
+    await waitForText('#locBanner', /\d,\d km/);
+    await shot('locatie-buiten-gebied');
+    await page.click('#fabLoc');
+
+    if (emulator) {
+      // SYN-02 and SYN-03: counting without a connection, sent once it is back.
+      await page.click('#zoomFit');
+      await settle(300);
+      await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+      await context.setOffline(true);
+      await waitForText('#syncStatus', /Offline/);
+      await tapWorld(FIELD.x, FIELD.y);
+      await page.click('#sheetAnimalsBtn');
+      await page.click('#unlockHint');
+      await unlockWithCode();
+      await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
+      await page.waitForTimeout(500);
+      check(await text('.stepper[data-field="hazen"] .val') === '4', 'count goes up while offline');
+      await shot('offline-geteld');
+      await context.setOffline(false);
+      await waitForText('#syncStatus', /Verbonden/, 30000);
+      const until = Date.now() + 15000;
+      let hazen;
+      while (Date.now() < until) {
+        hazen = (await emulatorDump()).fields.v11.hazen;
+        if (hazen === 4) break;
+        await page.waitForTimeout(300);
+      }
+      check(hazen === 4, 'offline count reaches the database once online, hazen is ' + hazen);
+      // Undo, so the final database check below stays the same for both modes.
+      await page.click('.stepper[data-field="hazen"] button[data-d="-1"]');
+      await page.waitForTimeout(1500);
+      await page.click('#sheetClose');
+    }
   }
-  await tapWorld(SEED.pins.p1.x, SEED.pins.p1.y);
-  await shot('pin-bewerkt');
-  await page.click('#pinDelBtn');
-  await page.waitForTimeout(300);
-  await shot('pin-verwijderd');
 
-  await tapWorld(SEED.drawings.d2.points[0].x, SEED.drawings.d2.points[0].y);
-  await shot('tekening-popover');
-  await page.click('#popover .del');
-  await page.waitForTimeout(300);
+  // ---------- final database content ----------
+  let db;
+  if (emulator) db = await emulatorDump();
+  else db = await page.evaluate(() => globalThis.__fakeDb.dump());
+  fs.writeFileSync(path.join(outDir, 'final-db.json'), JSON.stringify(db, null, 2));
+  if (!denied) checkFinalDb(db, problems);
 
-  await page.click('#fabLock');
-  await page.waitForTimeout(2500);
-  await page.click('#zoomFit');
-  await settle(300);
-  await focus(POND.x, POND.y, 2, { x: 195, y: 420 });
-  await settle(300);
-  await tapWorld(POND.x, POND.y);
-  await shot('vijver');
-  await page.fill('#waterNoteInput', 'Vijver aan de hoeve, 2 m diep');
-  await page.click('#waterNoteSave');
-  await page.waitForTimeout(400);
-
-  await page.click('#infoToggle');
-  await shot('legende');
-
-  const writes = await page.evaluate(() => globalThis.__fakeDb.writes.map((w) => {
-    const data = w.data ? { ...w.data } : w.data;
-    if (data) { delete data.createdAt; delete data.updatedAt; }
-    return { ...w, data };
-  }));
-  fs.writeFileSync(path.join(outDir, 'writes.json'), JSON.stringify(writes, null, 2));
   fs.writeFileSync(path.join(outDir, 'problems.txt'), problems.join('\n'));
-  console.log('steps:', step, '| writes:', writes.length, '| problems:', problems.length);
-  if (problems.length) console.log(problems.join('\n'));
+  console.log('mode:', emulator ? 'emulator ' + emulator : (denied ? 'fake, denied' : 'fake'), '| steps:', step, '| problems:', problems.length);
+  if (problems.length) console.log(problems.map((p) => '  - ' + p).join('\n'));
 
   await browser.close();
   server.close();
+  process.exitCode = problems.length ? 1 : 0;
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
