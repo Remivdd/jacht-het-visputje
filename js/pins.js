@@ -5,25 +5,25 @@ import { TEXT } from './texts.js';
 import { PIN_TYPES } from './config.js';
 import { toast } from './toast.js';
 import { setMode } from './mode.js';
-import { requireUnlock } from './lock.js';
+import { mayEdit, requireEdit } from './permissions.js';
 import { closeDrawToolbar } from './drawings.js';
 import { positionPopover, hidePopover } from './popover.js';
 import { reportFailure } from './feedback.js';
 import { createPin, updatePin as storeUpdatePin, removePin } from './store.js';
 
 function addPin(type, desc, x, y) {
-  if (!state.unlocked) return;
+  if (!mayEdit()) return;
   reportFailure(createPin(type, desc, x, y));
   toast(TEXT.pinPlaced);
 }
 
 function updatePin(id, type, desc) {
-  if (!state.unlocked) return;
+  if (!mayEdit()) return;
   reportFailure(storeUpdatePin(id, type, desc));
 }
 
 function deletePin(id) {
-  if (!state.unlocked) return;
+  if (!mayEdit()) return;
   reportFailure(removePin(id));
 }
 
@@ -66,7 +66,7 @@ export function showPinPopover(p, cx, cy) {
   const meta = PIN_TYPES[p.type] || PIN_TYPES.opmerking;
   pop.innerHTML = '<div class="lbl">' + meta.label + '</div>'
     + '<div id="pinDescView" style="white-space:pre-wrap"></div>'
-    + (state.unlocked ? '<div style="display:flex;gap:6px">'
+    + (mayEdit() ? '<div style="display:flex;gap:6px">'
       + '<button class="save" id="pinEditBtn">' + TEXT.edit + '</button>'
       + '<button class="del" id="pinDelBtn">' + TEXT.delete + '</button>'
       + '</div>' : '');
@@ -100,7 +100,7 @@ export function showPinPopover(p, cx, cy) {
 export function initPins() {
   $('#fabPin').onclick = () => {
     if (state.mode.startsWith('pin-')) { setMode('view'); return; }
-    requireUnlock(() => {
+    requireEdit(() => {
       closeDrawToolbar();
       setMode('pin-new');
       toast(TEXT.pinTapMap);

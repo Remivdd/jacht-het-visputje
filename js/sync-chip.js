@@ -23,7 +23,9 @@ export function updateSyncStatus(status) {
   render();
 }
 
+/** Shows the status; called once the data starts syncing. */
 export function initSyncChip() {
+  $('#syncStatus').hidden = false;
   window.addEventListener('online', () => { input.online = true; render(); });
   window.addEventListener('offline', () => { input.online = false; render(); });
   setTimeout(() => { input.starting = false; render(); }, START_GRACE_MS);

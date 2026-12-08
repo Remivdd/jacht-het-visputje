@@ -94,6 +94,7 @@ h1{
   background:transparent;
   cursor:pointer;
 }
+.sync-chip[hidden]{display:none}
 .sync-chip::before{
   content:"";
   width:8px;height:8px;border-radius:50%;
@@ -432,53 +433,71 @@ main{
 .action-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
 #countersSection{margin-top:12px}
 #countersSection[hidden]{display:none}
-#sheet.locked .stepper button{visibility:hidden}
-#sheet:not(.locked) .lock-hint{display:none}
-.lock-hint{
-  /* M6: a button, because the lock button can be hidden behind this panel */
-  width:100%;
-  min-height:44px;
-  text-align:left;
+/* Without edit rights (role lid) the buttons for counting, pins and drawing are hidden. */
+body:not(.can-edit) .stepper button{visibility:hidden}
+body:not(.can-edit) .edit-only{display:none}
+body.can-edit .edit-hint{display:none}
+.edit-hint{
   font-size:14px;
-  font-weight:600;
-  color:var(--ink);
+  color:var(--ink-dim);
   background:var(--surface-2);
-  border:1px dashed var(--line);
   border-radius:10px;
   padding:10px 12px;
-  cursor:pointer;
 }
-#lockModal{
-  position:absolute;inset:0;z-index:45;
-  background:rgba(0,0,0,.55);
+/* sign-in screen (AUTH-04) */
+#authScreen{
+  position:fixed;inset:0;z-index:60;
+  background:rgba(20,24,15,.72);
   display:flex;align-items:center;justify-content:center;
   padding:16px;
 }
-#lockModal[hidden]{display:none}
-.lock-card{
-  width:100%;max-width:300px;
+#authScreen[hidden]{display:none}
+.auth-card{
+  width:100%;max-width:340px;
   background:var(--surface);
   border:1px solid var(--line);
   border-radius:16px;
   box-shadow:var(--shadow);
-  padding:18px;
+  padding:20px;
   display:flex;flex-direction:column;gap:12px;
 }
-.lock-title{font-family:var(--font-display);font-weight:700;font-size:22px;text-transform:uppercase;color:var(--accent-strong)}
-#lockInput{
+.auth-card[hidden]{display:none}
+.auth-card p{margin:0;font-size:14.5px;line-height:1.5}
+.auth-title{font-family:var(--font-display);font-weight:700;font-size:24px;text-transform:uppercase;color:var(--accent-strong)}
+.auth-intro{color:var(--ink-dim)}
+.auth-label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--ink-dim)}
+.auth-label input{
   width:100%;
   border:1px solid var(--line);
   background:var(--surface-2);
   color:var(--ink);
   border-radius:10px;
   padding:12px;
-  font-family:var(--font-mono);
-  font-size:22px;
-  letter-spacing:.3em;
-  text-align:center;
+  font-family:var(--font-body);
+  font-size:16px;
 }
-#lockError{min-height:18px;font-size:13px;font-weight:600;color:var(--danger);text-align:center}
-.lock-actions{display:flex;gap:8px}
+#authError{font-size:13.5px;font-weight:600;color:var(--danger)}
+#authInfo{font-size:13.5px;color:var(--accent-strong)}
+#authError:empty,#authInfo:empty{display:none}
+.auth-link{
+  background:none;border:none;padding:6px;
+  color:var(--ink-dim);font-size:13.5px;text-decoration:underline;cursor:pointer;
+}
+
+/* account panel */
+#accountPanel{
+  position:absolute;right:90px;bottom:16px;z-index:22;
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);
+  border-radius:14px;padding:16px 18px;
+  display:none;flex-direction:column;gap:6px;
+  width:min(260px, calc(100vw - 110px));
+}
+#accountPanel.show{display:flex}
+#accountPanel h3{margin:0 0 4px;font-family:var(--font-display);font-size:17px;text-transform:uppercase;color:var(--accent-strong)}
+.account-name{font-weight:600;font-size:15px}
+.account-role{font-family:var(--font-mono);font-size:12.5px;color:var(--accent-strong)}
+.account-email{font-size:13px;color:var(--ink-dim);overflow-wrap:anywhere}
+#signOutBtn{margin-top:8px}
 
 /* legend / info panel */
 #infoToggle{

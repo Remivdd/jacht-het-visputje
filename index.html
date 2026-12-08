@@ -20,7 +20,7 @@
 <header>
   <div class="titlebar">
     <h1>Jacht Het Visputje</h1>
-    <button type="button" class="sync-chip" id="syncStatus" role="status" data-state="connecting">Verbinden...</button>
+    <button type="button" class="sync-chip" id="syncStatus" role="status" data-state="connecting" hidden>Verbinden...</button>
     <span class="subtitle">Wervik · WBE In Flanders Fields &amp; Harelbeek- en Heulebeekvallei</span>
   </div>
   <div class="tabs" id="tabs"></div>
@@ -53,31 +53,27 @@
 
   <div class="popover" id="popover"></div>
 
-  <div id="lockModal" hidden>
-    <div class="lock-card">
-      <div class="lock-title">Slotje ontgrendelen</div>
-      <input id="lockInput" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Code">
-      <div id="lockError"></div>
-      <div class="lock-actions">
-        <button class="action-btn" id="lockCancel">Annuleer</button>
-        <button class="action-btn active" id="lockOk">Ontgrendel</button>
-      </div>
-    </div>
-  </div>
-
   <div class="fab-col">
-    <button class="fab" id="fabLock" title="Bewerken ontgrendelen">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path id="lockShackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    <button class="fab" id="fabAccount" title="Account">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
     </button>
     <button class="fab" id="fabLoc" title="Mijn locatie">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
     </button>
-    <button class="fab" id="fabPin" title="Pin plaatsen">
+    <button class="fab edit-only" id="fabPin" title="Pin plaatsen">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></svg>
     </button>
-    <button class="fab" id="fabDraw" title="Tekenen">
+    <button class="fab edit-only" id="fabDraw" title="Tekenen">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11L3 21z"/><path d="M14 6l4 4"/></svg>
     </button>
+  </div>
+
+  <div id="accountPanel">
+    <h3>Account</h3>
+    <div class="account-name" id="accountName"></div>
+    <div class="account-role" id="accountRole"></div>
+    <div class="account-email" id="accountEmail"></div>
+    <button type="button" class="action-btn" id="signOutBtn">Afmelden</button>
   </div>
 
   <button id="infoToggle">Legende</button>
@@ -96,7 +92,7 @@
 
   <div class="toast" id="toast"></div>
 
-  <div id="sheet" class="locked">
+  <div id="sheet">
     <div class="sheet-head">
       <div>
         <div class="sheet-title" id="sheetTitle">Veld</div>
@@ -108,11 +104,11 @@
     <textarea class="notes-field" id="fieldNotes" placeholder="bv. eigenaar, bijzonderheden..."></textarea>
     <div class="sheet-note" id="sheetNote"></div>
     <div class="sheet-actions">
-      <button class="action-btn" id="sheetDrawBtn">&#9998; Tekenen</button>
+      <button class="action-btn edit-only" id="sheetDrawBtn">&#9998; Tekenen</button>
       <button class="action-btn" id="sheetAnimalsBtn">&#128007; Telling</button>
     </div>
     <div class="counters" id="countersSection" hidden>
-      <button type="button" class="lock-hint" id="unlockHint">&#128274; Ontgrendel om de telling aan te passen</button>
+      <div class="edit-hint" id="editHint">Tellen kan alleen met bewerkrecht. Vraag het aan de beheerder.</div>
       <div class="counter-row">
         <div class="counter-label"><svg class="counter-icon" id="icoHaas" viewBox="0 0 24 24"></svg> Hazen</div>
         <div class="stepper" data-field="hazen"><button data-d="-1">&minus;</button><span class="val">0</span><button data-d="1">+</button></div>
@@ -128,6 +124,28 @@
     </div>
   </div>
 </main>
+
+<div id="authScreen">
+  <form class="auth-card" id="authForm" hidden novalidate>
+    <div class="auth-title">Aanmelden</div>
+    <p class="auth-intro">Met het account dat je van de beheerder kreeg. Je blijft aangemeld op dit toestel.</p>
+    <label class="auth-label">E-mail
+      <input id="authEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false">
+    </label>
+    <label class="auth-label">Wachtwoord
+      <input id="authPassword" type="password" autocomplete="current-password">
+    </label>
+    <div id="authError" role="alert"></div>
+    <div id="authInfo" role="status"></div>
+    <button type="submit" class="action-btn active" id="authSubmit">Aanmelden</button>
+    <button type="button" class="auth-link" id="authReset">Wachtwoord vergeten?</button>
+  </form>
+  <div class="auth-card" id="authMessage" hidden>
+    <div class="auth-title">Jacht Het Visputje</div>
+    <p id="authMessageText">Even geduld...</p>
+    <button type="button" class="action-btn" id="authMessageSignOut" hidden>Afmelden</button>
+  </div>
+</div>
 
 <svg width="0" height="0" style="position:absolute">
   <defs>

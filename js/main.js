@@ -13,13 +13,27 @@ import { initMapView, fitToViewport, buildTerritoryTabs } from './map-view.js';
 import { handleTap } from './tap.js';
 import { initPopover, hidePopover } from './popover.js';
 import { initSheet, fillSheetFromData, wireSheetIcons } from './sheet.js';
-import { initLock } from './lock.js';
+import { initAccount } from './account.js';
+import { mayEdit } from './permissions.js';
 import { initPins } from './pins.js';
 import { initDrawings, cancelArrowPoint, closeDrawToolbar } from './drawings.js';
 import { initGeo, showBanner } from './geo.js';
 import { initSyncChip, updateSyncStatus } from './sync-chip.js';
 
+let syncing = false;
+
+/** Leaves drawing or placing a pin, for example when edit rights are taken away. */
+function leaveEditing() {
+  cancelArrowPoint();
+  setMode('view');
+  closeDrawToolbar();
+  hidePopover();
+}
+
 function startSync() {
+  if (syncing) return;
+  syncing = true;
+  initSyncChip();
   let warned = false;
   subscribe({
     onFields(map) {
@@ -62,25 +76,22 @@ async function boot() {
   initMapView({ onTap: handleTap });
   initPopover();
   initSheet();
-  initLock({
-    onLocked() {
-      cancelArrowPoint();
-      setMode('view');
-      closeDrawToolbar();
-      hidePopover();
-    },
-  });
   initPins();
   initDrawings();
   $('#infoToggle').onclick = () => $('#infoPanel').classList.toggle('show');
   initGeo();
-  initSyncChip();
 
   buildTerritoryTabs();
   wireSheetIcons();
   renderWorld();
   fitToViewport();
-  startSync();
+  // The data only syncs for a signed-in member (AUTH-03, AUTH-04).
+  initAccount({
+    ready() {
+      if (!mayEdit()) leaveEditing();
+      startSync();
+    },
+  });
 }
 
 boot();

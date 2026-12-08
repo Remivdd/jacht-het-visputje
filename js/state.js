@@ -15,7 +15,8 @@ export const state = {
   waterNotes: {},
   // Local only
   lastGeo: null,
-  unlocked: false,
+  // Role of the signed-in member (members/{uid}): lid | bewerker | beheerder
+  role: null,
   watchId: null,
   arrowPreview: null,
   arrowStart: null,

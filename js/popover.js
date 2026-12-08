@@ -2,6 +2,7 @@
 // Pin popovers are in pins.js.
 import { $ } from './dom.js';
 import { state } from './state.js';
+import { mayEdit } from './permissions.js';
 import { TEXT } from './texts.js';
 import { toast } from './toast.js';
 import { deleteDrawing } from './drawings.js';
@@ -24,7 +25,7 @@ export function hidePopover() {
 export function showDrawingPopover(d, cx, cy) {
   const pop = $('#popover');
   const label = d.type === 'arrow' ? TEXT.arrow : TEXT.dot;
-  pop.innerHTML = '<div class="lbl">' + label + '</div>' + (state.unlocked ? '<button class="del">' + TEXT.delete + '</button>' : '');
+  pop.innerHTML = '<div class="lbl">' + label + '</div>' + (mayEdit() ? '<button class="del">' + TEXT.delete + '</button>' : '');
   const delBtn = pop.querySelector('.del');
   if (delBtn) delBtn.onclick = () => { hidePopover(); deleteDrawing(d.id); };
   positionPopover(pop, cx, cy);

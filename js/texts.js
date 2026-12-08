@@ -59,11 +59,38 @@ export const TEXT = {
   pond: 'Vijver',
   pondPlaceholder: 'bv. naam, diepte, opmerkingen...',
 
-  lockClose: 'Slotje sluiten',
-  lockOpen: 'Bewerken ontgrendelen',
-  locked: 'Vergrendeld',
-  unlocked: 'Ontgrendeld. Sluit het slotje als je klaar bent.',
-  wrongCode: 'Foute code',
+  // Sign-in and roles (AUTH-04, AUTH-05).
+  authError: (code) => {
+    switch (code) {
+      case 'auth/invalid-credential':
+      case 'auth/invalid-login-credentials':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+      case 'auth/invalid-email':
+        return 'E-mail of wachtwoord klopt niet.';
+      case 'auth/missing-password':
+      case 'auth/missing-email':
+        return 'Vul je e-mail en wachtwoord in.';
+      case 'auth/too-many-requests':
+        return 'Te veel pogingen. Probeer het over enkele minuten opnieuw.';
+      case 'auth/network-request-failed':
+        return 'Geen verbinding. Aanmelden kan alleen met bereik, daarna blijf je aangemeld.';
+      case 'auth/user-disabled':
+        return 'Dit account is uitgeschakeld. Vraag het aan de beheerder.';
+      default:
+        return 'Aanmelden mislukt. Probeer het opnieuw.';
+    }
+  },
+  account: {
+    checking: 'Even geduld...',
+    notActivated: 'Je bent aangemeld, maar je account is nog niet geactiveerd. Vraag de beheerder om je toe te voegen.',
+    denied: 'Geen toegang tot de gegevens. Vraag de beheerder om de databaseregels na te kijken.',
+    error: 'De gegevens konden niet geladen worden. Herlaad de app.',
+  },
+  resetNeedsEmail: 'Vul eerst je e-mailadres in.',
+  resetSent: 'Als dit adres gekend is, krijg je een mail om een nieuw wachtwoord te kiezen.',
+  roleLabel: { lid: 'Lid', bewerker: 'Bewerker', beheerder: 'Beheerder' },
+  noEditRight: 'Daarvoor heb je bewerkrecht nodig. Vraag het aan de beheerder.',
 
   geoSearching: 'Bezig met zoeken naar je locatie...',
   geoUnsupported: 'Geolocatie wordt niet ondersteund door deze browser.',

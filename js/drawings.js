@@ -4,17 +4,17 @@ import { state } from './state.js';
 import { TEXT } from './texts.js';
 import { toast } from './toast.js';
 import { setMode } from './mode.js';
-import { requireUnlock } from './lock.js';
+import { mayEdit, requireEdit } from './permissions.js';
 import { reportFailure } from './feedback.js';
 import { createDrawing, removeDrawing } from './store.js';
 
 export function addDrawing(type, points) {
-  if (!state.unlocked) return;
+  if (!mayEdit()) return;
   reportFailure(createDrawing(type, points, state.drawColor));
 }
 
 export function deleteDrawing(id) {
-  if (!state.unlocked) return;
+  if (!mayEdit()) return;
   reportFailure(removeDrawing(id));
 }
 
@@ -71,7 +71,7 @@ function stopDrawing() {
 export function initDrawings() {
   $('#fabDraw').onclick = () => {
     if ($('#drawToolbar').classList.contains('show')) { stopDrawing(); return; }
-    requireUnlock(openDrawToolbar);
+    requireEdit(openDrawToolbar);
   };
   $('#optArrow').onclick = () => { cancelArrowPoint(); setMode('draw-arrow'); syncToolbarUI(); };
   $('#optDot').onclick = () => { cancelArrowPoint(); setMode('draw-dot'); syncToolbarUI(); };

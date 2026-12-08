@@ -5,7 +5,7 @@ import { state } from './state.js';
 import { TEXT } from './texts.js';
 import { SPECIES, SPECIES_COLORS, TERRITORY_NAMES } from './config.js';
 import { countOf, countChange, nextCount } from './geometry.js';
-import { requireUnlock } from './lock.js';
+import { mayEdit, requireEdit } from './permissions.js';
 import { openDrawToolbar } from './drawings.js';
 import { reportFailure } from './feedback.js';
 import { changeFieldCount, saveFieldNotes } from './store.js';
@@ -92,16 +92,14 @@ export function initSheet() {
     $('#countersSection').hidden = false;
     $('#sheetAnimalsBtn').classList.add('active');
   };
-  // M6: on a phone the open panel covers the lock button, so it can be opened from here.
-  $('#unlockHint').onclick = () => requireUnlock(() => {});
-  $('#sheetDrawBtn').onclick = () => requireUnlock(() => {
+  $('#sheetDrawBtn').onclick = () => requireEdit(() => {
     closeSheet();
     openDrawToolbar();
   });
 
   document.querySelectorAll('.stepper button').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (!state.selectedFieldId || !state.unlocked) return;
+      if (!state.selectedFieldId || !mayEdit()) return;
       changeCount(btn.parentElement.dataset.field, Number(btn.dataset.d));
     });
   });

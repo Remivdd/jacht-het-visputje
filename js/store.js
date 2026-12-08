@@ -6,7 +6,8 @@
 // the change is already in the local copy and shows up in the next snapshot. They only
 // handle a rejection (for example no access), see feedback.js.
 import {
-  db, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, increment,
+  db, auth, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, increment,
+  terminate, clearIndexedDbPersistence,
 } from './firebase.js';
 
 const COLLECTIONS = ['fields', 'pins', 'drawings', 'water'];
@@ -25,6 +26,11 @@ function emitStatus() {
     error: failed ? failed.error : null,
   });
 }
+
+// Every write names who made it and when (DAT-04); the rules check the name.
+const now = () => new Date().toISOString();
+const uid = () => (auth.currentUser ? auth.currentUser.uid : null);
+const stamp = () => ({ updatedAt: now(), updatedBy: uid() });
 
 /** Counts a write as waiting until the server answered, for the connection status. */
 function track(promise) {
@@ -74,23 +80,23 @@ export function subscribe({ onFields, onPins, onDrawings, onWater, onError, onSt
 
 /** Adds `delta` to a count on the server, so counts from two phones add up (CNT-04). */
 export function changeFieldCount(fieldId, species, delta) {
-  return track(setDoc(doc(db, 'fields', fieldId), { [species]: increment(delta), updatedAt: new Date().toISOString() }, { merge: true }));
+  return track(setDoc(doc(db, 'fields', fieldId), { [species]: increment(delta), ...stamp() }, { merge: true }));
 }
 
 export function saveFieldNotes(fieldId, notes) {
-  return track(setDoc(doc(db, 'fields', fieldId), { notes }, { merge: true }));
+  return track(setDoc(doc(db, 'fields', fieldId), { notes, ...stamp() }, { merge: true }));
 }
 
 export function saveWaterNotes(waterId, notes) {
-  return track(setDoc(doc(db, 'water', waterId), { notes }, { merge: true }));
+  return track(setDoc(doc(db, 'water', waterId), { notes, ...stamp() }, { merge: true }));
 }
 
 export function createPin(type, desc, x, y) {
-  return track(addDoc(collection(db, 'pins'), { type, desc, x, y, createdAt: new Date().toISOString() }));
+  return track(addDoc(collection(db, 'pins'), { type, desc, x, y, createdAt: now(), createdBy: uid() }));
 }
 
 export function updatePin(id, type, desc) {
-  return track(updateDoc(doc(db, 'pins', id), { type, desc }));
+  return track(updateDoc(doc(db, 'pins', id), { type, desc, ...stamp() }));
 }
 
 export function removePin(id) {
@@ -99,9 +105,27 @@ export function removePin(id) {
 
 /** Points are a list of { x, y }: Firestore does not allow nested arrays. */
 export function createDrawing(type, points, color) {
-  return track(addDoc(collection(db, 'drawings'), { type, points, color, createdAt: new Date().toISOString() }));
+  return track(addDoc(collection(db, 'drawings'), { type, points, color, createdAt: now(), createdBy: uid() }));
 }
 
 export function removeDrawing(id) {
   return track(deleteDoc(doc(db, 'drawings', id)));
+}
+
+/**
+ * Follows members/{uid} (AUTH-05). `onChange` gets the membership, or null when there
+ * is none. Without a connection and without a saved copy, the answer is not known yet:
+ * then nothing is reported, instead of a wrong "not a member".
+ */
+export function watchMember(memberUid, onChange, onError) {
+  return onSnapshot(doc(db, 'members', memberUid), { includeMetadataChanges: true }, (snap) => {
+    if (!snap.exists() && snap.metadata.fromCache) return;
+    onChange(snap.exists() ? snap.data() : null);
+  }, onError);
+}
+
+/** Removes the copy of the data on this device, for example after signing out. */
+export async function clearLocalCopy() {
+  await terminate(db);
+  await clearIndexedDbPersistence(db);
 }
