@@ -2,7 +2,7 @@
 // Takes a screenshot after each step and saves every write the app attempted.
 // Used to check that a refactor changes nothing visible (compare two runs).
 //
-// Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [--no-fonts] [--denied]
+// Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [--no-fonts] [--google-fonts] [--denied]
 // Needs Playwright with Chromium (require('playwright')).
 
 const http = require('node:http');
@@ -12,12 +12,14 @@ const { chromium } = require('playwright');
 
 const [, , appDirArg, outDirArg, ...flags] = process.argv;
 if (!appDirArg || !outDirArg) {
-  console.error('Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [--no-fonts] [--denied]');
+  console.error('Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [--no-fonts] [--google-fonts] [--denied]');
   process.exit(2);
 }
 const appDir = path.resolve(appDirArg);
 const outDir = path.resolve(outDirArg);
 const noFonts = flags.includes('--no-fonts');
+// Allow Google Fonts, to compare with versions that still load fonts from Google.
+const googleFonts = flags.includes('--google-fonts');
 const denied = flags.includes('--denied');
 const fakeDir = __dirname;
 
@@ -74,8 +76,10 @@ async function main() {
     const name = route.request().url().endsWith('firebase-app.js') ? 'fake-firebase-app.js' : 'fake-firebase-firestore.js';
     route.fulfill({ path: path.join(fakeDir, name), contentType: 'text/javascript' });
   });
-  await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
-  await page.route('https://fonts.gstatic.com/**', (r) => r.abort());
+  if (!googleFonts) {
+    await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
+    await page.route('https://fonts.gstatic.com/**', (r) => r.abort());
+  }
   if (noFonts) await page.route('**/*.woff2', (r) => r.abort());
 
   let step = 0;
