@@ -65,7 +65,7 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 ## Gegevens (DAT)
 
 - **DAT-01** Verwijderen is omkeerbaar: een verwijderde pin of tekening gaat 30 dagen naar een prullenbak. Alleen de beheerder kan definitief verwijderen. **(nieuw)**
-- **DAT-02** De beheerder kan alle gegevens exporteren (JSON) als back-up. **(nieuw)**
+- **DAT-02** De beheerder kan alle gegevens exporteren (JSON) als back-up. **(nieuw)** *Sinds mijlpaal 3: knop in het accountpaneel, en `scripts/export-data.mjs` op een computer.*
 - **DAT-03** Bestaande gegevens in de collecties `fields`, `pins`, `drawings` en `water` blijven bruikbaar. Een migratie gebeurt alleen na een export en met akkoord. **(nieuw)**
 - **DAT-04** Bij elke wijziging wordt bewaard wie het deed en wanneer. **(nieuw)** *Sinds mijlpaal 3 bij elke nieuwe wijziging (`createdBy`, `updatedBy`, afgedwongen door de regels); tonen in de app volgt in mijlpaal 4.*
 

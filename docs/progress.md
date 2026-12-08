@@ -3,11 +3,12 @@
 | Mijlpaal | Status | Opmerking |
 |---|---|---|
 | Spec en plan | klaar voor nalezing | `requirements.md`, `flow.md`, ADR 0001 en 0002, analyse |
-| 0. App terug aan de praat | **wacht op Remi** | Firestore-regels aanpassen in de console. Op 08/12/2026 weigert de database nog alles. |
+| 0. App terug aan de praat | **wacht op Remi** | Samen met mijlpaal 3, zonder de database tijdelijk open te zetten: de stappen in de README. Op 08/12/2026 weigert de database nog alles. |
 | 1. Opsplitsen | klaar, te reviewen | Zie hieronder |
 | 2. Robuust | klaar, te reviewen | Zie hieronder |
 | Veiligheidscontrole 1 en 2 | klaar | Geen kwetsbaarheden; één klein punt in `firebase.json` opgelost |
 | 3. Beveiliging | klaar, te reviewen; **uitrollen door Remi** | Zie hieronder, en de stappen in de README |
+| Veiligheidscontrole 3 | klaar | Geen kwetsbaarheden; twee kleine verstevigingen |
 | 4. Gegevens veilig | niet gestart | |
 | 5. Offline app | niet gestart | |
 | 6. Open punten | niet gestart | |
@@ -82,20 +83,22 @@ Geen kwetsbaarheden met ernst hoog of middel. Nagekeken: waar gegevens uit de da
 - Accountknop (waar het slotje stond) met naam, rol en afmelden. Afmelden wist de gegevens op het toestel.
 - Het slotje met code is weg. Knoppen die een rol niet mag gebruiken, zijn verborgen; een lid ziet bij de telling waarom.
 - Een account zonder lidmaatschap, of een database die weigert, geeft een duidelijke melding in plaats van een lege kaart.
-- `scripts/export-data.mjs`: export van alle gegevens naar `export/` (alleen lezen), als back-up voor de regels live gaan.
+- Back-upknop voor de beheerder in het accountpaneel (DAT-02, naar voren gehaald uit mijlpaal 4). Leest alle gegevens rechtstreeks van de server, ook de leden. Een computer downloadt het bestand, een gsm biedt het aan om te delen, bijvoorbeeld naar Google Drive. Zonder verbinding zegt de app dat, in plaats van een onvolledige back-up te bewaren.
+- `scripts/export-data.mjs`: dezelfde back-up vanaf een computer (alleen lezen).
 
 **Hoe gecontroleerd**
 
 - 16 regeltests tegen de Firestore-emulator (`npm run test:rules`), ook in CI: niemand zonder account, account zonder lidmaatschap, lid, bewerker, beheerder, ongeldige gegevens, wie-schreef-wat, oudere documenten.
-- 33 unit tests.
-- De browsertest in drie standen zonder problemen. Tegen de emulators (24 stappen) met de echte Firebase-bibliotheek, de Auth-emulator en de echte regels: aanmelden met fout wachtwoord, als bewerker alles doen, offline tellen, afmelden, als lid (alleen kijken en notities), als account zonder lidmaatschap. De test controleert eerst dat de emulator de regels echt toepast.
+- 37 unit tests.
+- De browsertest in drie standen zonder problemen. Tegen de emulators (25 stappen) met de echte Firebase-bibliotheek, de Auth-emulator en de echte regels: aanmelden met fout wachtwoord, als bewerker alles doen, offline tellen, afmelden, als lid (alleen kijken en notities), als beheerder een back-up maken (zonder verbinding, als download en via delen op een gsm), als account zonder lidmaatschap. De test controleert eerst dat de emulator de regels echt toepast, en daarna of de back-up alles bevat.
 - Het exportscript tegen de emulators: zonder account weigeren de regels, als beheerder komt alles erin.
 - De echte database is niet aangeraakt; de regels zijn niet uitgerold.
 
 **Eerst nakijken door een mens**
 
 - `firestore.rules`: klopt wie wat mag?
-- De stappen in de README, "Aanmelden en databaseregels in gebruik nemen". De volgorde is belangrijk: eerst exporteren, dan accounts en `members`, dan de nieuwe app, en pas dan de regels.
+- De stappen in de README, "Aanmelden en databaseregels in gebruik nemen". Nieuwe volgorde: aanmelden aanzetten, je eigen account en `members`, de regels plakken in de console, de nieuwe app online, dan de back-up met de knop. Mijlpaal 0 (de database tijdelijk open) is daarmee niet meer nodig.
+- De back-upknop op een gsm: komt Google Drive voor in het deelmenu? Op Android delen sommige versies geen JSON-bestanden; dan downloadt de app het bestand.
 - Aanmelden op een iPhone met de app op het beginscherm.
 
 **Keuzes en grenzen**
@@ -104,6 +107,21 @@ Geen kwetsbaarheden met ernst hoog of middel. Nagekeken: waar gegevens uit de da
 - Een bewerker kan pinnen en tekeningen nog definitief verwijderen, tot de prullenbak er is (mijlpaal 4).
 - De melding bij twee gelijktijdige verlagingen is alleen in de regeltests getest, niet in de browser.
 - Leden beheren gebeurt voorlopig in de Firebase-console.
+
+## Veiligheidscontrole na mijlpaal 3 (08/12/2026)
+
+Geen kwetsbaarheden met ernst hoog of middel. Nagekeken, met proefaanvallen tegen de emulator: een lid of bewerker die zichzelf beheerder maakt (ook via samenvoegen, een lijst als rol of een batch), een lid dat tellingen wijzigt (optellen, overschrijven, velden wissen), schrijven onder de naam van iemand anders, ongeldige document-ID's, subcollecties, en een account zonder lidmaatschap. Alles werd geweigerd. Ook nagekeken: aanmelden en afmelden, het exportscript (wachtwoord niet zichtbaar of gelogd), wat online gaat, CI.
+
+Opgelost:
+
+- De emulator-parameter voor tests aanvaardt nu alleen een emulator op dezelfde computer. Een gemaakte link naar een lokaal draaiende app kon anders een wachtwoord naar een andere machine sturen.
+- In de README staat nu dat je zelf registreren uitzet in Firebase (stap 1). De regels maakten zo'n account al onschadelijk, maar zo bestaat het niet eens.
+
+Bewust zo gelaten, voor later:
+
+- `updatedAt` en `createdAt` zet het toestel, niet de server. Wie lid is, kan dus een andere tijd invullen; de naam (`updatedBy`) kan niet vervalst worden. Kan in mijlpaal 4 met de servertijd, wanneer de app toont wie wat wanneer deed.
+- Een beheerder kan een andere beheerder verwijderen; alleen zichzelf niet.
+- Afmelden terwijl de app nog in een ander tabblad open staat, laat de kopie op het toestel staan tot ook daar afgemeld is (stond al bij mijlpaal 2).
 
 ## Open vragen
 
