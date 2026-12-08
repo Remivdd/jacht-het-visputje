@@ -1,0 +1,132 @@
+# Voortgang
+
+| Mijlpaal | Status | Opmerking |
+|---|---|---|
+| Spec en plan | klaar voor nalezing | `requirements.md`, `flow.md`, ADR 0001 en 0002, analyse |
+| 0. App terug aan de praat | **wacht op Remi** | Samen met mijlpaal 3, zonder de database tijdelijk open te zetten: de stappen in de README. Op 08/12/2026 weigert de database nog alles. |
+| 1. Opsplitsen | klaar, te reviewen | Zie hieronder |
+| 2. Robuust | klaar, te reviewen | Zie hieronder |
+| Veiligheidscontrole 1 en 2 | klaar | Geen kwetsbaarheden; één klein punt in `firebase.json` opgelost |
+| 3. Beveiliging | klaar, te reviewen; **uitrollen door Remi** | Zie hieronder, en de stappen in de README |
+| Veiligheidscontrole 3 | klaar | Geen kwetsbaarheden; twee kleine verstevigingen |
+| 4. Gegevens veilig | niet gestart | |
+| 5. Offline app | niet gestart | |
+| 6. Open punten | niet gestart | |
+
+## Mijlpaal 1: opsplitsen
+
+**Wat er veranderde**
+
+- `index.html` (530 KB) is opgesplitst in `css/`, 20 kleine modules in `js/` en `data/world.json`. De pagina zelf is nu 8 KB.
+- Doctype, taal en tekenset bovenaan de pagina. Zonder doctype draaide de browser in een oude compatibiliteitsmodus.
+- Lettertypes komen mee met de app in plaats van van Google Fonts (werkt offline, GDPR).
+- Twee schermteksten zonder gedachtestreepjes.
+- Unit tests (`npm test`, 15 tests) en CI met GitHub Actions.
+- Browsertest met een nep-database (`tests/e2e/`), die nooit aan de echte gegevens komt.
+- `firebase.json` en `.firebaserc` voor Firebase Hosting, README met de stappen.
+
+**Hoe gecontroleerd**
+
+- De browsertest liep op de oude en de nieuwe versie: dezelfde 11 schrijfacties naar de database, en 17 van de 19 schermen pixel per pixel gelijk. De 2 andere verschillen ook tussen twee ritten van de oude versie: luchtfoto's die nog laden.
+- Na het doctype: het tekstvak in het veldpaneel staat 4 px lager, verder niets.
+- Firebase-hostingemulator: de juiste bestanden en cache-instellingen. Met de upload-filter van Firebase zelf nagekeken dat alleen de 81 app-bestanden online gaan, niet `.git`, de docs of de tests.
+
+**Eerst nakijken door een mens**
+
+- `firebase.json`: welke bestanden online gaan en hoe lang de browser ze bewaart.
+- De app eens openen na het uitrollen op Firebase Hosting, op een iPhone en een Android-toestel.
+
+**Nieuwe bevindingen** (in de analyse als M5, M6, L6, L7, L8; opgenomen in mijlpaal 2)
+
+- Een pin bewerken werkt niet: het venster sluit meteen.
+- Op een gsm bedekt het veldpaneel de slotjesknop.
+
+## Mijlpaal 2: robuust
+
+**Wat er veranderde**
+
+- Verbindingsstatus rechtsboven: verbonden, versturen, offline, niet verstuurd, geen toegang. Een tik geeft uitleg (SYN-03).
+- Firestore bewaart een kopie van de gegevens op het toestel. Zonder bereik blijven tellingen, pinnen en tekeningen zichtbaar, en wijzigingen gaan door zodra er weer bereik is (SYN-02, gegevens).
+- Opslaan wacht niet meer op de server. Weigert de server iets, dan komt er altijd een melding, met "geen toegang" als de regels de oorzaak zijn. Pinnen en tekeningen faalden vroeger stil.
+- Tellingen gaan als optelling naar de database: twee jagers op hetzelfde veld verliezen niets meer (CNT-04).
+- De kaart springt niet meer terug als het toetsenbord opent of het toestel draait (MAP-06).
+- Pin bewerken werkt (M5). Ontgrendelen kan vanuit het veldpaneel (M6). Tekenbalk op een gsm compacter (L6). Typen in de beschrijving verliest geen tekens meer (L7). Afstanden met een komma (L8). Tekst van gebruikers komt als tekst in de pagina, niet als HTML (L3).
+- Firebase-bibliotheek van 10.13.0 naar 13.4.0. Een test bewaakt dat de app en de tests dezelfde versie gebruiken, CI kijkt na of die versie op het CDN staat.
+
+**Hoe gecontroleerd**
+
+- 27 unit tests, waaronder de verbindingsstatus, de telstap en het behoud van de kaartpositie.
+- De browsertest in drie standen, elk zonder problemen: nep-database (20 stappen), nep-database die alles weigert (zoals de echte nu), en de echte Firebase-bibliotheek 13.4.0 tegen de Firestore-emulator (21 stappen). In die laatste valt de verbinding weg midden in een telling: het getal gaat omhoog, de status toont "Niet verstuurd", en na het herstel van de verbinding staat de telling in de database.
+- De echte database is niet aangeraakt.
+
+**Eerst nakijken door een mens**
+
+- De status en de meldingen op een echte gsm, ook met vliegtuigmodus aan en uit.
+- Na mijlpaal 0 (regels aangepast) moet de status "Verbonden" tonen. Zolang de regels alles weigeren, toont ze "Geen toegang".
+
+**Bekende grenzen**
+
+- Verlagen twee jagers op exact hetzelfde moment dezelfde telling van 1, dan staat er -1 in de database. Het scherm toont 0 en de volgende tik zet het recht.
+- De app zelf en de luchtfoto's werken nog niet zonder bereik als de pagina opnieuw geladen wordt. Dat is mijlpaal 5 (service worker).
+- De kopie op het toestel staat in de browser (IndexedDB). Op een gedeeld toestel kan een volgende gebruiker de laatst gekende gegevens zien, net zoals in de app zelf.
+
+## Veiligheidscontrole na mijlpaal 2 (08/12/2026)
+
+Geen kwetsbaarheden met ernst hoog of middel. Nagekeken: waar gegevens uit de database in de pagina komen (overal als tekst), de emulator-parameter (alleen op localhost), CI (alleen leesrechten, geen geheimen, acties vastgepind), de Firebase-configuratie. Eén klein punt opgelost: een uitrol vanuit de repo-map had `firestore-debug.log` (met lokale netwerkinstellingen) en `package-lock.json` online gezet.
+
+## Mijlpaal 3: beveiliging
+
+**Wat er veranderde**
+
+- `firestore.rules`: de database staat standaard dicht. Alleen leden lezen; elk lid schrijft notities; een bewerker ook tellingen, pinnen en tekeningen; alleen de beheerder beheert leden. De regels controleren ook de vorm (gekende velden, tellingen als geheel getal vanaf 0, pintypes, punten van tekeningen, kleuren) en dat elke wijziging de aangemelde gebruiker vermeldt.
+- Aanmelden met e-mail en wachtwoord, één account per jager. "Wachtwoord vergeten?" stuurt een mail. Je blijft aangemeld op het toestel.
+- Accountknop (waar het slotje stond) met naam, rol en afmelden. Afmelden wist de gegevens op het toestel.
+- Het slotje met code is weg. Knoppen die een rol niet mag gebruiken, zijn verborgen; een lid ziet bij de telling waarom.
+- Een account zonder lidmaatschap, of een database die weigert, geeft een duidelijke melding in plaats van een lege kaart.
+- Back-upknop voor de beheerder in het accountpaneel (DAT-02, naar voren gehaald uit mijlpaal 4). Leest alle gegevens rechtstreeks van de server, ook de leden. Een computer downloadt het bestand, een gsm biedt het aan om te delen, bijvoorbeeld naar Google Drive. Zonder verbinding zegt de app dat, in plaats van een onvolledige back-up te bewaren.
+- `scripts/export-data.mjs`: dezelfde back-up vanaf een computer (alleen lezen).
+
+**Hoe gecontroleerd**
+
+- 16 regeltests tegen de Firestore-emulator (`npm run test:rules`), ook in CI: niemand zonder account, account zonder lidmaatschap, lid, bewerker, beheerder, ongeldige gegevens, wie-schreef-wat, oudere documenten.
+- 37 unit tests.
+- De browsertest in drie standen zonder problemen. Tegen de emulators (25 stappen) met de echte Firebase-bibliotheek, de Auth-emulator en de echte regels: aanmelden met fout wachtwoord, als bewerker alles doen, offline tellen, afmelden, als lid (alleen kijken en notities), als beheerder een back-up maken (zonder verbinding, als download en via delen op een gsm), als account zonder lidmaatschap. De test controleert eerst dat de emulator de regels echt toepast, en daarna of de back-up alles bevat.
+- Het exportscript tegen de emulators: zonder account weigeren de regels, als beheerder komt alles erin.
+- De echte database is niet aangeraakt; de regels zijn niet uitgerold.
+
+**Eerst nakijken door een mens**
+
+- `firestore.rules`: klopt wie wat mag?
+- De stappen in de README, "Aanmelden en databaseregels in gebruik nemen". Nieuwe volgorde: aanmelden aanzetten, je eigen account en `members`, de regels plakken in de console, de nieuwe app online, dan de back-up met de knop. Mijlpaal 0 (de database tijdelijk open) is daarmee niet meer nodig.
+- De back-upknop op een gsm: komt Google Drive voor in het deelmenu? Op Android delen sommige versies geen JSON-bestanden; dan downloadt de app het bestand.
+- Aanmelden op een iPhone met de app op het beginscherm.
+
+**Keuzes en grenzen**
+
+- AUTH-03 tot AUTH-05 zijn gebouwd volgens het voorstel in ADR 0002 (stopconditie: eenvoudigste veilige optie). Kijken zonder account kan dus niet meer.
+- Een bewerker kan pinnen en tekeningen nog definitief verwijderen, tot de prullenbak er is (mijlpaal 4).
+- De melding bij twee gelijktijdige verlagingen is alleen in de regeltests getest, niet in de browser.
+- Leden beheren gebeurt voorlopig in de Firebase-console.
+
+## Veiligheidscontrole na mijlpaal 3 (08/12/2026)
+
+Geen kwetsbaarheden met ernst hoog of middel. Nagekeken, met proefaanvallen tegen de emulator: een lid of bewerker die zichzelf beheerder maakt (ook via samenvoegen, een lijst als rol of een batch), een lid dat tellingen wijzigt (optellen, overschrijven, velden wissen), schrijven onder de naam van iemand anders, ongeldige document-ID's, subcollecties, en een account zonder lidmaatschap. Alles werd geweigerd. Ook nagekeken: aanmelden en afmelden, het exportscript (wachtwoord niet zichtbaar of gelogd), wat online gaat, CI.
+
+Opgelost:
+
+- De emulator-parameter voor tests aanvaardt nu alleen een emulator op dezelfde computer. Een gemaakte link naar een lokaal draaiende app kon anders een wachtwoord naar een andere machine sturen.
+- In de README staat nu dat je zelf registreren uitzet in Firebase (stap 1). De regels maakten zo'n account al onschadelijk, maar zo bestaat het niet eens.
+
+Bewust zo gelaten, voor later:
+
+- `updatedAt` en `createdAt` zet het toestel, niet de server. Wie lid is, kan dus een andere tijd invullen; de naam (`updatedBy`) kan niet vervalst worden. Kan in mijlpaal 4 met de servertijd, wanneer de app toont wie wat wanneer deed.
+- Een beheerder kan een andere beheerder verwijderen; alleen zichzelf niet.
+- Afmelden terwijl de app nog in een ander tabblad open staat, laat de kopie op het toestel staan tot ook daar afgemeld is (stond al bij mijlpaal 2).
+
+## Open vragen
+
+- ADR 0001: akkoord met een statische PWA met Firebase in plaats van .NET? *(Remi: "begin maar", 08/12/2026)*
+- AUTH-03: alleen aangemelde jagers mogen kijken (zo gebouwd). Akkoord, of moet iedereen met de link kunnen kijken?
+- AUTH-04 en AUTH-05: eigen account per jager en de drie rollen (zo gebouwd). Akkoord?
+- CNT-05: tellingen per seizoen of per teldatum bijhouden?
+- De app staat nu op GitHub Pages. Pas na de verhuizing naar Firebase Hosting kan de repo privé.

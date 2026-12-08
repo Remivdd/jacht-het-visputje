@@ -1,0 +1,623 @@
+// Browser walkthrough of the main user flows. Takes a screenshot after each step,
+// checks the expected behaviour and the final database content, and lists every
+// problem in problems.txt. Exit code 1 when there is a problem.
+//
+// Two database modes, neither touches the real Firestore:
+//   default            in-memory fake (tests/e2e/fake-firebase-*.js), no setup needed
+//   --emulator=H:P     the real Firebase SDK (from node_modules/firebase or --sdk=DIR)
+//                      against the Firestore and Auth emulators, with firestore.rules,
+//                      e.g. started with npx firebase-tools emulators:exec --only firestore,auth "..."
+// Extra flags:
+//   --denied           fake database that refuses everything (like expired rules): checks the error handling
+//   --no-fonts         block the font files (to compare runs pixel by pixel)
+//   --google-fonts     allow Google Fonts (to compare with old versions)
+//
+// Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [flags]
+// Needs Playwright with Chromium (require('playwright')).
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const [, , appDirArg, outDirArg, ...flags] = process.argv;
+if (!appDirArg || !outDirArg) {
+  console.error('Usage: node tests/e2e/scenario.cjs <app folder> <output folder> [flags]');
+  process.exit(2);
+}
+const flag = (name) => flags.includes('--' + name);
+const flagValue = (name) => (flags.find((f) => f.startsWith('--' + name + '=')) || '').split('=')[1];
+
+const appDir = path.resolve(appDirArg);
+const outDir = path.resolve(outDirArg);
+const emulator = flagValue('emulator');
+const sdkDir = path.resolve(flagValue('sdk') || path.join(__dirname, '..', '..', 'node_modules', 'firebase'));
+const denied = flag('denied');
+const fakeDir = __dirname;
+const PROJECT = 'jacht-visputje';
+
+const MIME = {
+  // Same charset as GitHub Pages and Firebase Hosting send.
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml',
+};
+
+function serve(root) {
+  const server = http.createServer((req, res) => {
+    const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let file = path.join(root, urlPath);
+    if (!file.startsWith(root)) { res.writeHead(403); res.end(); return; }
+    if (urlPath.endsWith('/')) file = path.join(file, 'index.html');
+    fs.readFile(file, (err, data) => {
+      if (err) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+      res.end(data);
+    });
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+// ---------- test data ----------
+
+const FIELD = { id: 'v11', x: 6170, y: 8579 };
+const POND = { id: 'w1', x: 6015, y: 9925 };
+const SEED = {
+  fields: { v11: { hazen: 2, patrijzen: 1, fazanten: 0, notes: 'Testveld' } },
+  pins: { p1: { type: 'hoogzit', desc: 'Hoogzit noord', x: FIELD.x + 160, y: FIELD.y - 120, createdAt: '2026-09-20T10:00:00.000Z' } },
+  drawings: {
+    d1: { type: 'arrow', points: [{ x: FIELD.x - 300, y: FIELD.y + 200 }, { x: FIELD.x - 80, y: FIELD.y + 60 }], color: '#2563eb', createdAt: '2026-09-20T10:00:00.000Z' },
+    d2: { type: 'dot', points: [{ x: FIELD.x + 220, y: FIELD.y + 160 }], color: '#16a34a', createdAt: '2026-09-20T10:00:00.000Z' },
+  },
+  water: { w1: { notes: 'Vijver aan de hoeve' } },
+};
+
+// Test accounts. Uids are set by the fake, or by the Auth emulator when it creates them.
+const USERS = {
+  bewerker: { email: 'bewerker@visputje.test', password: 'Bewerker-test-1', uid: 'uidBewerker', member: { name: 'Bewerker Test', role: 'bewerker' } },
+  lid: { email: 'lid@visputje.test', password: 'Lid-test-1', uid: 'uidLid', member: { name: 'Lid Test', role: 'lid' } },
+  beheerder: { email: 'beheerder@visputje.test', password: 'Beheerder-test-1', uid: 'uidBeheerder', member: { name: 'Beheerder Test', role: 'beheerder' } },
+  // Has an account but no membership yet.
+  nieuw: { email: 'nieuw@visputje.test', password: 'Nieuw-test-1', uid: 'uidNieuw', member: null },
+};
+
+// What the database must hold at the end of the walkthrough. Auto ids and timestamps
+// are left out; pins and drawings are compared without their id.
+function seedWithMembers() {
+  const members = {};
+  for (const user of Object.values(USERS)) if (user.member) members[user.uid] = user.member;
+  return { ...SEED, members };
+}
+
+function expectedDb() {
+  const b = USERS.bewerker.uid;
+  return {
+    fields: { v11: { hazen: 3, patrijzen: 0, fazanten: 1, notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.lid.uid } },
+    pins: [{ type: 'gevaar', desc: 'Prikkeldraad <laag>', createdBy: b }],
+    drawings: [
+      { type: 'arrow', color: '#2563eb' },
+      { type: 'arrow', color: '#eab308', createdBy: b },
+      { type: 'dot', color: '#eab308', createdBy: b },
+    ],
+    water: { w1: { notes: 'Vijver aan de hoeve, 2 m diep', updatedBy: b } },
+  };
+}
+
+// DAT-02: the backup the beheerder downloads holds everything, members included.
+function checkBackup(backup, problems) {
+  const c = backup.collections || {};
+  const ok = (cond, message) => { if (!cond) problems.push('backup: ' + message); };
+  ok(backup.project && /^\d{4}-\d{2}-\d{2}T/.test(backup.exportedAt), 'has project and time');
+  ok(c.fields && c.fields.v11 && c.fields.v11.hazen === 3, 'holds the counts of v11');
+  ok(c.pins && Object.keys(c.pins).length === 1, 'holds the one pin');
+  ok(c.drawings && Object.keys(c.drawings).length === 3, 'holds the three drawings');
+  ok(c.water && c.water.w1 && /2 m diep/.test(c.water.w1.notes), 'holds the pond notes');
+  ok(c.members && Object.keys(c.members).length === 3
+    && Object.values(c.members).some((m) => m.role === 'beheerder'), 'holds the three members');
+}
+
+// ---------- Firestore emulator over REST (admin access, bypasses the rules) ----------
+
+const restBase = () => 'http://' + emulator + '/v1/projects/' + PROJECT + '/databases/(default)/documents';
+const ADMIN = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+
+function toValue(v) {
+  if (v === null) return { nullValue: null };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
+  if (typeof v === 'object') return { mapValue: { fields: toFields(v) } };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  return { stringValue: String(v) };
+}
+function toFields(obj) {
+  return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, toValue(v)]));
+}
+function fromValue(v) {
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromValue);
+  if ('mapValue' in v) return fromFields(v.mapValue.fields || {});
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  return v.stringValue;
+}
+function fromFields(fields) {
+  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, fromValue(v)]));
+}
+
+async function emulatorReset() {
+  const url = 'http://' + emulator + '/emulator/v1/projects/' + PROJECT + '/databases/(default)/documents';
+  const res = await fetch(url, { method: 'DELETE' });
+  if (!res.ok) throw new Error('Could not clear the emulator: HTTP ' + res.status);
+}
+
+// Auth emulator: same host as the Firestore emulator, port 9099 (see js/firebase.js).
+const authBase = () => 'http://' + emulator.split(':')[0] + ':9099';
+async function emulatorCreateUsers() {
+  const projects = await fetch(authBase() + '/emulator/v1/projects/' + PROJECT + '/accounts', { method: 'DELETE' });
+  if (!projects.ok) throw new Error('Could not clear the Auth emulator: HTTP ' + projects.status);
+  for (const user of Object.values(USERS)) {
+    const res = await fetch(authBase() + '/identitytoolkit.googleapis.com/v1/accounts:signUp?key=test-key', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: user.email, password: user.password, returnSecureToken: true }),
+    });
+    if (!res.ok) throw new Error('Could not create ' + user.email + ': HTTP ' + res.status + ' ' + await res.text());
+    user.uid = (await res.json()).localId;
+  }
+}
+async function emulatorSet(collection, id, data, fieldPaths) {
+  const mask = fieldPaths ? '?' + fieldPaths.map((f) => 'updateMask.fieldPaths=' + f).join('&') : '';
+  const res = await fetch(restBase() + '/' + collection + '/' + id + mask, {
+    method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields: toFields(data) }),
+  });
+  if (!res.ok) throw new Error('Could not write ' + collection + '/' + id + ': HTTP ' + res.status);
+}
+async function emulatorDump() {
+  const out = {};
+  for (const name of ['fields', 'pins', 'drawings', 'water']) {
+    const res = await fetch(restBase() + '/' + name + '?pageSize=300', { headers: ADMIN });
+    const body = await res.json();
+    out[name] = Object.fromEntries((body.documents || []).map((d) => [d.name.split('/').pop(), fromFields(d.fields || {})]));
+  }
+  return out;
+}
+
+// ---------- comparing the final database ----------
+
+function checkFinalDb(db, problems) {
+  const EXPECTED = expectedDb();
+  const pick = (obj, keys) => Object.fromEntries(keys.map((k) => [k, obj[k]]));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const name of ['fields', 'water']) {
+    for (const [id, expected] of Object.entries(EXPECTED[name])) {
+      const actual = db[name] && db[name][id] ? pick(db[name][id], Object.keys(expected)) : undefined;
+      if (!same(actual, expected)) problems.push('db: ' + name + '/' + id + ' is ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected));
+    }
+  }
+  for (const name of ['pins', 'drawings']) {
+    const keys = [...new Set(EXPECTED[name].flatMap((e) => Object.keys(e)))];
+    const sortKey = (o) => JSON.stringify(o);
+    const actual = Object.values(db[name] || {}).map((d) => pick(d, keys)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+    const expected = EXPECTED[name].map((e) => pick(e, keys)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+    if (!same(actual, expected)) problems.push('db: ' + name + ' is ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected));
+  }
+}
+
+// ---------- the walkthrough ----------
+
+async function main() {
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const f of fs.readdirSync(outDir)) if (f.endsWith('.png')) fs.unlinkSync(path.join(outDir, f));
+  const server = await serve(appDir);
+  const base = 'http://127.0.0.1:' + server.address().port + '/';
+  const browser = await chromium.launch();
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
+    // Somewhere in Ieper, outside the hunting grounds: for the distance message.
+    geolocation: { latitude: 50.8503, longitude: 2.8851 }, permissions: ['geolocation'],
+  });
+  const page = await context.newPage();
+  const problems = [];
+  const check = (ok, message) => { if (!ok) problems.push('check: ' + message); };
+  // While the test has cut the network on purpose, failed requests are expected.
+  let offlineOnPurpose = false;
+  // The wrong password on purpose: the Auth emulator answers 400.
+  let wrongPasswordOnPurpose = false;
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    if (offlineOnPurpose && m.text().includes('ERR_INTERNET_DISCONNECTED')) return;
+    if (wrongPasswordOnPurpose && (m.location().url || '').includes('accounts:signInWithPassword')) return;
+    const where = m.location() && m.location().url;
+    problems.push('console: ' + m.text() + (where ? ' (' + where + ')' : ''));
+  });
+  page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+
+  // Track tile requests, so screenshots wait until the aerial photos are in.
+  const pendingImages = new Set();
+  page.on('request', (r) => { if (r.resourceType() === 'image') pendingImages.add(r); });
+  page.on('requestfinished', (r) => pendingImages.delete(r));
+  page.on('requestfailed', (r) => pendingImages.delete(r));
+
+  if (emulator) {
+    const sdkVersion = JSON.parse(fs.readFileSync(path.join(sdkDir, 'package.json'), 'utf8')).version;
+    await page.route('https://www.gstatic.com/firebasejs/**', (route) => {
+      const url = route.request().url();
+      if (!url.includes('/' + sdkVersion + '/')) problems.push('sdk: app asks ' + url + ' but the test SDK is ' + sdkVersion);
+      route.fulfill({ path: path.join(sdkDir, url.split('/').pop()), contentType: 'text/javascript' });
+    });
+    await emulatorReset();
+    await emulatorCreateUsers();
+    for (const [name, docs] of Object.entries(seedWithMembers())) {
+      for (const [id, data] of Object.entries(docs)) await emulatorSet(name, id, data);
+    }
+    // The emulator must apply firestore.rules, or this run proves nothing about them.
+    const anonymous = await fetch(restBase() + '/fields/' + FIELD.id);
+    check(anonymous.status === 403, 'emulator applies firestore.rules: a read without account gives HTTP ' + anonymous.status);
+  } else {
+    const accounts = Object.fromEntries(Object.values(USERS).map((u) => [u.email, { password: u.password, uid: u.uid }]));
+    await page.addInitScript(([seed, isDenied, users]) => {
+      globalThis.__FAKE_SEED = seed;
+      globalThis.__FAKE_DENIED = isDenied;
+      globalThis.__FAKE_USERS = users;
+    }, [seedWithMembers(), denied, accounts]);
+    await page.route('https://www.gstatic.com/firebasejs/**', (route) => {
+      const file = route.request().url().split('/').pop();
+      const fake = { 'firebase-app.js': 'fake-firebase-app.js', 'firebase-auth.js': 'fake-firebase-auth.js' }[file] || 'fake-firebase-firestore.js';
+      route.fulfill({ path: path.join(fakeDir, fake), contentType: 'text/javascript' });
+    });
+  }
+  if (!flag('google-fonts')) {
+    await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
+    await page.route('https://fonts.gstatic.com/**', (r) => r.abort());
+  }
+  if (flag('no-fonts')) await page.route('**/*.woff2', (r) => r.abort());
+
+  let step = 0;
+  async function shot(name) {
+    step += 1;
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(outDir, String(step).padStart(2, '0') + '-' + name + '.png') });
+  }
+  async function toScreen(wx, wy) {
+    return page.evaluate(([x, y]) => {
+      const m = /translate\(([-\d.e]+)px,\s*([-\d.e]+)px\)\s*scale\(([-\d.e]+)\)/.exec(document.getElementById('world').style.transform);
+      const r = document.getElementById('viewport').getBoundingClientRect();
+      const [tx, ty, s] = [Number(m[1]), Number(m[2]), Number(m[3])];
+      return { x: r.left + tx + x * s, y: r.top + ty + y * s, scale: s };
+    }, [wx, wy]);
+  }
+  // Zoom around a world point with the mouse wheel, so the point stays under the cursor.
+  async function zoomAt(wx, wy, factor) {
+    const p = await toScreen(wx, wy);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.wheel(0, -Math.log(factor) / Math.log(1.0016));
+    await page.waitForTimeout(100);
+  }
+  // Zoom to a scale, then drag the map so the world point sits at a fixed spot on screen.
+  async function focus(wx, wy, targetScale, at) {
+    const current = await toScreen(wx, wy);
+    await zoomAt(wx, wy, targetScale / current.scale);
+    const p = await toScreen(wx, wy);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move((p.x + at.x) / 2, (p.y + at.y) / 2, { steps: 5 });
+    await page.mouse.move(at.x, at.y, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+  }
+  async function tapWorld(wx, wy) {
+    const p = await toScreen(wx, wy);
+    await page.mouse.click(p.x, p.y);
+    await page.waitForTimeout(150);
+  }
+  // Waits until no image is loading any more, then a little longer for decoding.
+  async function settle(ms) {
+    const until = Date.now() + 15000;
+    while (pendingImages.size && Date.now() < until) await page.waitForTimeout(100);
+    await page.waitForTimeout(ms);
+  }
+  const text = (selector) => page.textContent(selector).then((t) => (t || '').trim());
+  async function waitForText(selector, pattern, timeout = 8000) {
+    const until = Date.now() + timeout;
+    let last = '';
+    while (Date.now() < until) {
+      last = await page.textContent(selector).catch(() => '') || '';
+      if (pattern.test(last)) return true;
+      await page.waitForTimeout(100);
+    }
+    problems.push('check: ' + selector + ' shows "' + last.trim() + '", expected ' + pattern);
+    return false;
+  }
+  // A change made on another device, while this one is open.
+  async function remoteChange(collection, id, data) {
+    if (emulator) {
+      await emulatorSet(collection, id, data, Object.keys(data));
+    } else {
+      await page.evaluate(([c, i, d]) => globalThis.__fakeDb.remoteSet(c, i, d), [collection, id, data]);
+    }
+  }
+  async function signIn(user, password = user.password) {
+    await page.waitForSelector('#authForm', { state: 'visible' });
+    await page.fill('#authEmail', user.email);
+    await page.fill('#authPassword', password);
+    await page.click('#authSubmit');
+    await page.waitForTimeout(500);
+  }
+  async function signOut() {
+    await page.click('#fabAccount');
+    await page.click('#signOutBtn');
+    await page.waitForSelector('#authForm', { state: 'visible', timeout: 15000 });
+    await settle(500);
+  }
+
+  await page.goto(base + (emulator ? '?emulator=' + emulator : ''));
+  await settle(1500);
+  // AUTH-03, AUTH-04: nothing without signing in.
+  check(await page.isVisible('#authForm'), 'sign-in form shown at start');
+  check(!(await page.isVisible('#syncStatus')), 'no connection status before signing in');
+  await shot('aanmelden');
+  wrongPasswordOnPurpose = true;
+  await signIn(USERS.bewerker, 'fout-wachtwoord');
+  await waitForText('#authError', /klopt niet/);
+  wrongPasswordOnPurpose = false;
+  await shot('fout-wachtwoord');
+  await signIn(USERS.bewerker);
+
+  if (denied) {
+    // ---------- the database refuses everything ----------
+    // Signed in, but the database refuses even the membership (like expired rules).
+    await waitForText('#authMessageText', /Geen toegang/);
+    await shot('geweigerd');
+    check(await page.isVisible('#authMessageSignOut'), 'sign out possible when access is refused');
+  } else {
+    await waitForText('#syncStatus', /Verbonden/);
+
+    await page.click('.tab[data-id="10200072"]');
+    await settle(1500);
+    await shot('jachtgebied');
+
+    await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+    await settle(300);
+    await shot('ingezoomd');
+
+    // MAP-06: the map stays where it is when the screen gets smaller (keyboard opens).
+    const before = await toScreen(FIELD.x, FIELD.y);
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.waitForTimeout(300);
+    const during = await toScreen(FIELD.x, FIELD.y);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    const after = await toScreen(FIELD.x, FIELD.y);
+    check(during.scale === before.scale, 'zoom unchanged after resize (MAP-06)');
+    check(Math.abs(after.x - before.x) < 1 && Math.abs(after.y - before.y) < 1, 'map back in place after resize (MAP-06)');
+
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    await shot('veldpaneel');
+
+    await page.click('#sheetAnimalsBtn');
+    check(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]'), 'a bewerker sees the counter buttons');
+    check(!(await page.isVisible('#editHint')), 'no edit rights hint for a bewerker');
+    await shot('telling');
+
+    await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
+    await page.click('.stepper[data-field="fazanten"] button[data-d="1"]');
+    await page.click('.stepper[data-field="patrijzen"] button[data-d="-1"]');
+    await page.click('.stepper[data-field="patrijzen"] button[data-d="-1"]');
+    await page.waitForTimeout(500);
+    check(await text('.stepper[data-field="patrijzen"] .val') === '0', 'count stays at 0');
+    await shot('geteld');
+
+    // L7: a change from another device must not wipe what is being typed.
+    await page.click('#fieldNotes');
+    await page.fill('#fieldNotes', 'Testveld, maïs');
+    await remoteChange('fields', FIELD.id, { patrijzen: 0 });
+    await page.waitForTimeout(300);
+    await page.type('#fieldNotes', ' geoogst');
+    await page.waitForTimeout(800);
+    check(await page.inputValue('#fieldNotes') === 'Testveld, maïs geoogst', 'typed description kept during sync (L7)');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(400);
+    await shot('paneel-dicht');
+
+    await page.click('#fabPin');
+    await page.waitForTimeout(300);
+    await tapWorld(FIELD.x - 200, FIELD.y - 200);
+    await page.click('.icon-choice[data-icon="gevaar"]');
+    await page.fill('#newPinDesc', 'Prikkeldraad <laag>');
+    await shot('nieuwe-pin');
+    await page.click('#newPinSave');
+    await page.waitForTimeout(600);
+    check(!(await page.isVisible('#popover')), 'new pin popover closes after placing');
+    await shot('pin-geplaatst');
+    await tapWorld(FIELD.x - 200, FIELD.y - 200);
+    check(await text('#pinDescView') === 'Prikkeldraad <laag>', 'pin description shown as plain text');
+    await page.mouse.click(30, 700);
+    await page.waitForTimeout(200);
+
+    await page.click('#fabDraw');
+    const toolbar = await page.locator('#drawToolbar').boundingBox();
+    check(toolbar && toolbar.height <= 140, 'draw toolbar at most 140 px high on a phone, is ' + (toolbar && Math.round(toolbar.height)) + ' (L6)');
+    await page.click('.swatch[data-color="#eab308"]');
+    await page.click('#optArrow');
+    await tapWorld(FIELD.x - 150, FIELD.y + 100);
+    await page.waitForTimeout(300);
+    await shot('pijl-begin');
+    await tapWorld(FIELD.x + 150, FIELD.y - 50);
+    await page.click('#optDot');
+    await tapWorld(FIELD.x - 250, FIELD.y - 20);
+    await page.click('#closeDraw');
+    await page.waitForTimeout(500);
+    await shot('getekend');
+
+    // M5: editing a pin works.
+    await tapWorld(SEED.pins.p1.x, SEED.pins.p1.y);
+    await shot('pin-popover');
+    await page.click('#pinEditBtn');
+    await page.waitForTimeout(200);
+    check(await page.isVisible('#editPinDesc'), 'pin edit form stays open after "Bewerken" (M5)');
+    if (await page.isVisible('#editPinDesc')) {
+      await page.fill('#editPinDesc', 'Hoogzit noord, ladder los');
+      await page.click('#editPinSave');
+      await page.waitForTimeout(500);
+    }
+    await tapWorld(SEED.pins.p1.x, SEED.pins.p1.y);
+    check(await text('#pinDescView') === 'Hoogzit noord, ladder los', 'pin description updated (M5)');
+    await shot('pin-bewerkt');
+    await page.click('#pinDelBtn');
+    await page.waitForTimeout(500);
+    await shot('pin-verwijderd');
+
+    await tapWorld(SEED.drawings.d2.points[0].x, SEED.drawings.d2.points[0].y);
+    await shot('tekening-popover');
+    await page.click('#popover .del');
+    await page.waitForTimeout(500);
+
+    await page.click('#zoomFit');
+    await settle(300);
+    await focus(POND.x, POND.y, 2, { x: 195, y: 420 });
+    await settle(300);
+    await tapWorld(POND.x, POND.y);
+    await shot('vijver');
+    await page.fill('#waterNoteInput', 'Vijver aan de hoeve, 2 m diep');
+    await page.click('#waterNoteSave');
+    await page.waitForTimeout(500);
+    check(!(await page.isVisible('#popover')), 'pond popover closes after saving');
+
+    await page.click('#infoToggle');
+    await shot('legende');
+    await page.click('#infoToggle');
+
+    // L8: distances with a decimal comma.
+    await page.click('#fabLoc');
+    await waitForText('#locBanner', /\d,\d km/);
+    await shot('locatie-buiten-gebied');
+    await page.click('#fabLoc');
+
+    if (emulator) {
+      // SYN-02 and SYN-03: counting without a connection, sent once it is back.
+      await page.click('#zoomFit');
+      await settle(300);
+      await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+      offlineOnPurpose = true;
+      await context.setOffline(true);
+      await waitForText('#syncStatus', /Offline/);
+      await tapWorld(FIELD.x, FIELD.y);
+      await page.click('#sheetAnimalsBtn');
+      await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
+      await page.waitForTimeout(500);
+      check(await text('.stepper[data-field="hazen"] .val') === '4', 'count goes up while offline');
+      await waitForText('#syncStatus', /Niet verstuurd/);
+      await page.click('#syncStatus');
+      await waitForText('#toast', /zodra er bereik is/);
+      await shot('offline-geteld');
+      await context.setOffline(false);
+      await waitForText('#syncStatus', /Verbonden/, 30000);
+      offlineOnPurpose = false;
+      const until = Date.now() + 15000;
+      let hazen;
+      while (Date.now() < until) {
+        hazen = (await emulatorDump()).fields.v11.hazen;
+        if (hazen === 4) break;
+        await page.waitForTimeout(300);
+      }
+      check(hazen === 4, 'offline count reaches the database once online, hazen is ' + hazen);
+      // Undo, so the final database check below stays the same for both modes.
+      await page.click('.stepper[data-field="hazen"] button[data-d="-1"]');
+      await page.waitForTimeout(1500);
+      await page.click('#sheetClose');
+    }
+
+    // ---------- account, and the other roles ----------
+    await page.click('#fabAccount');
+    check(await text('#accountName') === USERS.bewerker.member.name, 'account panel shows the name');
+    check(await text('#accountRole') === 'Bewerker', 'account panel shows the role');
+    check(!(await page.isVisible('#exportBtn')), 'no backup button for a bewerker');
+    await shot('account');
+    await page.click('#fabAccount');
+    await signOut();
+    check(!(await page.isVisible('#syncStatus')), 'no data after signing out');
+    await shot('afgemeld');
+
+    // AUTH-05: a lid can read and write notes, but not count, place pins or draw.
+    await signIn(USERS.lid);
+    await waitForText('#syncStatus', /Verbonden/);
+    check(!(await page.isVisible('#fabPin')) && !(await page.isVisible('#fabDraw')), 'no pin and draw buttons for a lid');
+    await page.click('.tab[data-id="10200072"]');
+    await settle(800);
+    await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    check(!(await page.isVisible('#sheetDrawBtn')), 'no draw button in the field panel for a lid');
+    await page.click('#sheetAnimalsBtn');
+    check(await text('.stepper[data-field="hazen"] .val') === '3', 'a lid sees the counts');
+    check(!(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]')), 'no counter buttons for a lid');
+    check(await page.isVisible('#editHint'), 'a lid sees why counting is not possible');
+    await page.click('#fieldNotes');
+    await page.fill('#fieldNotes', 'Testveld, maïs geoogst. Gezien door een lid.');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(800);
+    await shot('lid');
+    await signOut();
+
+    // DAT-02: the beheerder makes a backup, with the data straight from the server.
+    await signIn(USERS.beheerder);
+    await waitForText('#syncStatus', /Verbonden/);
+    await page.click('#fabAccount');
+    check(await page.isVisible('#exportBtn'), 'a beheerder sees the backup button');
+    // Without a connection: a clear message instead of an incomplete backup.
+    offlineOnPurpose = true;
+    await context.setOffline(true);
+    await page.click('#exportBtn');
+    await waitForText('#exportInfo', /alleen met verbinding/);
+    await context.setOffline(false);
+    await waitForText('#syncStatus', /Verbonden/, 15000);
+    offlineOnPurpose = false;
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#exportBtn')]);
+    check(/^visputje-\d{4}-\d{2}-\d{2}-\d{6}\.json$/.test(download.suggestedFilename()), 'backup file name ' + download.suggestedFilename());
+    const backupFile = path.join(outDir, 'backup.json');
+    await download.saveAs(backupFile);
+    checkBackup(JSON.parse(fs.readFileSync(backupFile, 'utf8')), problems);
+    await waitForText('#exportInfo', /^Gedownload: .*3 leden\./);
+    await shot('back-up');
+    // On a phone a second tap hands the file to the share sheet (for example Google Drive).
+    await page.evaluate(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (q === '(pointer: coarse)' ? { matches: true } : real(q));
+      navigator.canShare = () => true;
+      navigator.share = async ({ files }) => { globalThis.__sharedFile = { name: files[0].name, size: files[0].size }; };
+    });
+    await page.click('#exportBtn');
+    await waitForText('#exportBtn', /Back-up bewaren/);
+    await page.click('#exportBtn');
+    await waitForText('#exportInfo', /^Doorgegeven: /);
+    const shared = await page.evaluate(() => globalThis.__sharedFile);
+    check(shared && /^visputje-.*\.json$/.test(shared.name) && shared.size > 200, 'phone hands the backup to the share sheet');
+    await page.click('#fabAccount');
+    await signOut();
+
+    // AUTH-04: an account without membership sees nothing.
+    await signIn(USERS.nieuw);
+    await waitForText('#authMessageText', /niet geactiveerd/);
+    await shot('niet-geactiveerd');
+    await page.click('#authMessageSignOut');
+    await page.waitForSelector('#authForm', { state: 'visible', timeout: 15000 });
+  }
+
+  // ---------- final database content ----------
+  let db;
+  if (emulator) db = await emulatorDump();
+  else db = await page.evaluate(() => globalThis.__fakeDb.dump());
+  fs.writeFileSync(path.join(outDir, 'final-db.json'), JSON.stringify(db, null, 2));
+  if (!denied) checkFinalDb(db, problems);
+
+  fs.writeFileSync(path.join(outDir, 'problems.txt'), problems.join('\n'));
+  console.log('mode:', emulator ? 'emulator ' + emulator : (denied ? 'fake, denied' : 'fake'), '| steps:', step, '| problems:', problems.length);
+  if (problems.length) console.log(problems.map((p) => '  - ' + p).join('\n'));
+
+  await browser.close();
+  server.close();
+  process.exitCode = problems.length ? 1 : 0;
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
