@@ -83,6 +83,8 @@ export function initSheet() {
     $('#countersSection').hidden = false;
     $('#sheetAnimalsBtn').classList.add('active');
   };
+  // M6: on a phone the open panel covers the lock button, so it can be opened from here.
+  $('#unlockHint').onclick = () => requireUnlock(() => {});
   $('#sheetDrawBtn').onclick = () => requireUnlock(() => {
     closeSheet();
     openDrawToolbar();
