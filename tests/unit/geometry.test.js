@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  hasCounts, nextCount, zoomAround, screenToWorld, projectLatLon, isInsideBbox,
+  hasCounts, nextCount, zoomAround, screenToWorld, keepCenterOnResize, projectLatLon, isInsideBbox,
   distanceKm, arrowHead, badgeOffsets,
 } from '../../js/geometry.js';
 
@@ -19,6 +19,20 @@ test('CNT_01_nextCount_NeverBelowZero', () => {
   assert.equal(nextCount(0, -1), 0);
   assert.equal(nextCount(undefined, 1), 1);
   assert.equal(nextCount(undefined, -1), 0);
+});
+
+test('MAP_06_keepCenterOnResize_KeepsTheMiddleOfTheMap', () => {
+  const view = { scale: 0.5, tx: -2890, ty: -4027 };
+  const middle = (v, w, h) => screenToWorld(v, w / 2, h / 2);
+  const before = middle(view, 390, 640);
+  const smaller = { ...view, ...keepCenterOnResize(view, { width: 390, height: 640 }, { width: 390, height: 300 }) };
+  const after = middle(smaller, 390, 300);
+  assert.equal(smaller.scale, 0.5);
+  close(after.x, before.x);
+  close(after.y, before.y);
+  const back = { ...smaller, ...keepCenterOnResize(smaller, { width: 390, height: 300 }, { width: 390, height: 640 }) };
+  close(back.tx, view.tx);
+  close(back.ty, view.ty);
 });
 
 test('MAP_02_zoomAround_KeepsPointUnderCursor', () => {

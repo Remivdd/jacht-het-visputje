@@ -3,7 +3,7 @@ import { $ } from './dom.js';
 import { WORLD } from './world-data.js';
 import { state } from './state.js';
 import { TERRITORY_NAMES } from './config.js';
-import { zoomAround, screenToWorld as toWorld } from './geometry.js';
+import { zoomAround, screenToWorld as toWorld, keepCenterOnResize } from './geometry.js';
 import { updateMeMarker } from './geo.js';
 
 const viewport = () => $('#viewport');
@@ -159,5 +159,19 @@ export function initMapView({ onTap }) {
     zoomTo(state.scale * Math.pow(1.0016, -e.deltaY), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
 
-  window.addEventListener('resize', () => fitToViewport());
+  // MAP-06: when the map area changes size (keyboard opens, phone turns), keep the
+  // same spot in the middle at the same zoom instead of jumping back to the overview.
+  let size = { width: vp.clientWidth, height: vp.clientHeight };
+  new ResizeObserver(() => {
+    const next = { width: vp.clientWidth, height: vp.clientHeight };
+    if (next.width === size.width && next.height === size.height) return;
+    if (size.width === 0 || size.height === 0) {
+      size = next;
+      fitToViewport();
+      return;
+    }
+    Object.assign(state, keepCenterOnResize(state, size, next));
+    size = next;
+    applyTransform();
+  }).observe(vp);
 }

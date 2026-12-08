@@ -27,6 +27,17 @@ export function screenToWorld(view, lx, ly) {
 }
 
 /** Projects GPS coordinates onto the map, using the bounding box of the map data. */
+/**
+ * New translation after the map area changed size, so the world point that was in the
+ * middle stays in the middle at the same zoom (MAP-06). Sizes are { width, height }.
+ */
+export function keepCenterOnResize(view, oldSize, newSize) {
+  return {
+    tx: view.tx + (newSize.width - oldSize.width) / 2,
+    ty: view.ty + (newSize.height - oldSize.height) / 2,
+  };
+}
+
 export function projectLatLon(world, lat, lon) {
   const bb = world.bbox;
   const x = (lon - bb.lonMin) / (bb.lonMax - bb.lonMin) * world.w;
