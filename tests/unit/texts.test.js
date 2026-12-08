@@ -12,3 +12,8 @@ test('NFR_05_texts_HaveNoDashesAsPunctuation', () => {
     }
   }
 });
+
+test('L8_texts_DistanceUsesADecimalComma', () => {
+  assert.match(TEXT.geoOutside(3.44), /3,4 km/);
+  assert.match(TEXT.geoOutside(12), /12,0 km/);
+});

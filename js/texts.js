@@ -1,5 +1,10 @@
 // All user-facing text that the code produces. Static labels live in index.html.
 
+/** A number with a decimal comma, as written in Dutch (L8). */
+export function decimal(n, digits) {
+  return n.toFixed(digits).replace('.', ',');
+}
+
 export const TEXT = {
   mapLoadFailed: 'Kaart laden mislukt. Controleer je verbinding en herlaad de app.',
 
@@ -42,5 +47,5 @@ export const TEXT = {
   geoNoSignal: 'Kan geen locatie bepalen (geen GPS-signaal).',
   geoTimeout: 'Locatie zoeken duurt te lang, probeer het opnieuw.',
   geoUnavailable: (code) => 'Locatie niet beschikbaar (code ' + code + ').',
-  geoOutside: (km) => 'Locatie gevonden, maar je bent nog ' + km.toFixed(1) + ' km van het jachtgebied.',
+  geoOutside: (km) => 'Locatie gevonden, maar je bent nog ' + decimal(km, 1) + ' km van het jachtgebied.',
 };
