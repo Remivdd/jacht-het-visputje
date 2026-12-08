@@ -15,6 +15,7 @@
       "package-lock.json",
       "firestore.rules",
       "scripts/**",
+      "export/**",
       "**/*.log"
     ],
     "headers": [

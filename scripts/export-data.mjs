@@ -1,0 +1,86 @@
+// Read-only export of all app data to a JSON file: a backup before the database rules
+// or the data model change (milestone 3, DAT-02). This script never writes to the database.
+//
+// Run in the repository folder, after `npm install`:
+//
+//   node scripts/export-data.mjs
+//       Reads without signing in. Works while the temporary open rules apply (milestone 0).
+//
+//   node scripts/export-data.mjs --email=jij@voorbeeld.be
+//       Signs in first and asks for the password. Needed once firestore.rules is live;
+//       a beheerder also gets the members.
+//
+//   node scripts/export-data.mjs --emulator=127.0.0.1:8080 [--email=...]
+//       Against the local emulators instead of the real project (for testing).
+//
+// The file is written to export/, which is kept out of git and out of the hosting.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { initializeApp } from 'firebase/app';
+import {
+  getFirestore, connectFirestoreEmulator, collection, getDocs, terminate,
+} from 'firebase/firestore';
+import { getAuth, connectAuthEmulator, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { firebaseConfig } from '../js/firebase-config.js';
+
+const COLLECTIONS = ['fields', 'pins', 'drawings', 'water', 'members'];
+const arg = (name) => (process.argv.find((a) => a.startsWith('--' + name + '=')) || '').split('=')[1];
+
+/** Asks for the password without showing it on screen. */
+function askPassword(question) {
+  return new Promise((resolve) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    rl.stdoutMuted = false;
+    rl._writeToOutput = (s) => { if (!rl.stdoutMuted) rl.output.write(s); };
+    rl.question(question, (answer) => { rl.close(); process.stdout.write('\n'); resolve(answer); });
+    rl.stdoutMuted = true;
+  });
+}
+
+async function main() {
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+  const emulator = arg('emulator');
+  if (emulator) {
+    const [host, port] = emulator.split(':');
+    connectFirestoreEmulator(db, host, Number(port));
+    connectAuthEmulator(auth, 'http://' + host + ':9099', { disableWarnings: true });
+  }
+
+  const email = arg('email');
+  if (email) {
+    const password = process.env.VISPUTJE_PASSWORD || await askPassword('Wachtwoord voor ' + email + ': ');
+    await signInWithEmailAndPassword(auth, email, password);
+  }
+
+  const out = {
+    exportedAt: new Date().toISOString(),
+    project: firebaseConfig.projectId + (emulator ? ' (emulator)' : ''),
+    collections: {},
+  };
+  for (const name of COLLECTIONS) {
+    try {
+      const snap = await getDocs(collection(db, name));
+      out.collections[name] = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
+      console.log(name + ': ' + snap.size + ' documenten');
+    } catch (e) {
+      if (e.code !== 'permission-denied') throw e;
+      if (name !== 'members') throw new Error('Geen toegang tot ' + name + '. Pas eerst de regels aan (mijlpaal 0) of meld je aan met --email.');
+      console.log(name + ': overgeslagen, alleen een beheerder mag die lezen');
+    }
+  }
+
+  mkdirSync('export', { recursive: true });
+  const file = 'export/visputje-' + out.exportedAt.slice(0, 19).replace(/:/g, '') + '.json';
+  writeFileSync(file, JSON.stringify(out, null, 2));
+  console.log('Bewaard in ' + file);
+
+  if (email) await signOut(auth);
+  await terminate(db);
+}
+
+main().then(() => process.exit(0), (e) => {
+  console.error('Export mislukt: ' + (e.code || '') + ' ' + e.message);
+  process.exit(1);
+});

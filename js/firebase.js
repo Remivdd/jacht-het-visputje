@@ -1,5 +1,5 @@
-// Firebase setup. The config below identifies the project; it is not a secret.
-// Who may read or write is decided by the Firestore security rules (firestore.rules).
+// Firebase setup. Who may read or write is decided by the database rules (firestore.rules).
+import { firebaseConfig } from './firebase-config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator,
@@ -14,15 +14,6 @@ export {
 export {
   onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-
-const firebaseConfig = {
-  apiKey: 'AIzaSyAUbTvvBU-AUu0ixnEDiJT6WcaRViwCLOA',
-  authDomain: 'jacht-visputje.firebaseapp.com',
-  projectId: 'jacht-visputje',
-  storageBucket: 'jacht-visputje.firebasestorage.app',
-  messagingSenderId: '700069104806',
-  appId: '1:700069104806:web:3629c21d68fabe55cb3867',
-};
 
 const app = initializeApp(firebaseConfig);
 

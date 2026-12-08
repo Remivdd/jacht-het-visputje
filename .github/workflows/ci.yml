@@ -24,7 +24,7 @@ jobs:
       - name: Firebase SDK version exists on the CDN
         run: |
           version=$(node -p "require('./package.json').devDependencies.firebase")
-          for file in firebase-app.js firebase-firestore.js; do
+          for file in firebase-app.js firebase-firestore.js firebase-auth.js; do
             curl -fsSI "https://www.gstatic.com/firebasejs/$version/$file" > /dev/null
           done
 
