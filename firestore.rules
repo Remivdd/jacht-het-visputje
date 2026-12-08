@@ -1,0 +1,165 @@
+rules_version = '2';
+
+// Database rules for Jacht Het Visputje (docs/adr/0002, AUTH-01 to AUTH-05).
+//
+// Default deny: only what is allowed below is possible. Roles are in members/{uid}:
+//   lid        read everything, write field and pond notes
+//   bewerker   also counts, pins and drawings
+//   beheerder  also members, and deleting fields and pond notes
+//
+// Tested in tests/rules/ against the Firestore emulator (npm run test:rules).
+// Only Remi deploys them: npx firebase-tools deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- who is asking ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath() {
+      return /databases/$(database)/documents/members/$(request.auth.uid);
+    }
+
+    function hasRole(roles) {
+      return signedIn() && exists(memberPath()) && get(memberPath()).data.role in roles;
+    }
+
+    function isMember() {
+      return hasRole(['lid', 'bewerker', 'beheerder']);
+    }
+
+    function isEditor() {
+      return hasRole(['bewerker', 'beheerder']);
+    }
+
+    function isAdmin() {
+      return hasRole(['beheerder']);
+    }
+
+    // ---------- what is written ----------
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // Keys this write adds or changes. Keys that already exist and stay the same are not
+    // checked, so older documents with other keys remain editable (DAT-03).
+    function changedKeys() {
+      return resource == null
+        ? incoming().keys().toSet()
+        : incoming().diff(resource.data).affectedKeys();
+    }
+
+    function changes(key) {
+      return key in changedKeys();
+    }
+
+    function isText(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+
+    // A count is a whole number, never below zero (CNT-01).
+    function isCount(value) {
+      return value is int && value >= 0 && value <= 9999;
+    }
+
+    // Map pixels in the WORLD coordinate system (17595 x 17471), with room around it.
+    function isMapPoint(x, y) {
+      return x is number && y is number
+        && x >= -5000 && x <= 25000 && y >= -5000 && y <= 25000;
+    }
+
+    function isPoint(p) {
+      return p is map && p.keys().hasAll(['x', 'y']) && p.keys().hasOnly(['x', 'y'])
+        && isMapPoint(p.x, p.y);
+    }
+
+    // Who changed it and when (DAT-04): every write names the signed-in user.
+    function isStamped() {
+      return incoming().updatedBy == request.auth.uid && isText(incoming().updatedAt, 40);
+    }
+
+    function isPinType(value) {
+      return value in ['opmerking', 'voederton', 'hoogzit', 'gevaar'];
+    }
+
+    // ---------- collections ----------
+
+    match /members/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if isAdmin()
+        && incoming().keys().hasOnly(['name', 'role'])
+        && incoming().role in ['lid', 'bewerker', 'beheerder']
+        && isText(incoming().name, 80)
+        // An administrator cannot take away their own role by mistake.
+        && (uid != request.auth.uid || incoming().role == 'beheerder');
+      allow delete: if isAdmin() && uid != request.auth.uid;
+    }
+
+    match /fields/{fieldId} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && fieldId.matches('v[0-9]{1,5}')
+        && changedKeys().hasOnly(['hazen', 'patrijzen', 'fazanten', 'notes', 'updatedAt', 'updatedBy'])
+        && (!changes('hazen') || isCount(incoming().hazen))
+        && (!changes('patrijzen') || isCount(incoming().patrijzen))
+        && (!changes('fazanten') || isCount(incoming().fazanten))
+        && (!changes('notes') || isText(incoming().notes, 2000))
+        && isStamped()
+        // Members without edit rights may only change the description.
+        && (isEditor() || changedKeys().hasOnly(['notes', 'updatedAt', 'updatedBy']));
+      allow delete: if isAdmin();
+    }
+
+    match /water/{waterId} {
+      allow read: if isMember();
+      allow create, update: if isMember()
+        && waterId.matches('w[0-9]{1,5}')
+        && changedKeys().hasOnly(['notes', 'updatedAt', 'updatedBy'])
+        && isText(incoming().notes, 2000)
+        && isStamped();
+      allow delete: if isAdmin();
+    }
+
+    match /pins/{pinId} {
+      allow read: if isMember();
+      allow create: if isEditor()
+        && incoming().keys().hasOnly(['type', 'desc', 'x', 'y', 'createdAt', 'createdBy'])
+        && incoming().keys().hasAll(['type', 'x', 'y', 'createdBy'])
+        && isPinType(incoming().type)
+        && (!('desc' in incoming()) || isText(incoming().desc, 1000))
+        && (!('createdAt' in incoming()) || isText(incoming().createdAt, 40))
+        && isMapPoint(incoming().x, incoming().y)
+        && incoming().createdBy == request.auth.uid;
+      // Type and description can change; the place cannot.
+      allow update: if isEditor()
+        && changedKeys().hasOnly(['type', 'desc', 'updatedAt', 'updatedBy'])
+        && (!changes('type') || isPinType(incoming().type))
+        && (!changes('desc') || isText(incoming().desc, 1000))
+        && isStamped();
+      // Milestone 4 replaces this with a recycle bin (DAT-01).
+      allow delete: if isEditor();
+    }
+
+    match /drawings/{drawingId} {
+      allow read: if isMember();
+      allow create: if isEditor()
+        && incoming().keys().hasOnly(['type', 'points', 'color', 'createdAt', 'createdBy'])
+        && incoming().keys().hasAll(['type', 'points', 'color', 'createdBy'])
+        && incoming().points is list
+        && ((incoming().type == 'dot' && incoming().points.size() == 1)
+          || (incoming().type == 'arrow' && incoming().points.size() == 2))
+        && isPoint(incoming().points[0])
+        && (incoming().points.size() == 1 || isPoint(incoming().points[1]))
+        && incoming().color is string && incoming().color.matches('#[0-9a-fA-F]{6}')
+        && (!('createdAt' in incoming()) || isText(incoming().createdAt, 40))
+        && incoming().createdBy == request.auth.uid;
+      // Milestone 4 replaces this with a recycle bin (DAT-01).
+      allow delete: if isEditor();
+    }
+
+    // Everything else, including collections that do not exist yet: denied.
+  }
+}
