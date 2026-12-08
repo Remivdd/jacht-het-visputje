@@ -9,7 +9,7 @@ export const TEXT = {
 
   field: 'Veld',
   unknownCrop: 'Onbekend gewas',
-  cropNote: 'Gewas op basis van de Vlaamse landbouwperceelsregistratie (jaarlijkse aangifte) — kan intussen gewijzigd zijn. Klopt het niet meer? Zet het juiste gewas gewoon in de notitie hierboven.',
+  cropNote: 'Gewas op basis van de Vlaamse landbouwperceelsregistratie (jaarlijkse aangifte), dus het kan intussen gewijzigd zijn. Klopt het niet meer? Zet het juiste gewas gewoon in de notitie hierboven.',
   countButtonHtml: '&#128007; Telling',
 
   pinPlaced: 'Pin geplaatst',
@@ -33,7 +33,7 @@ export const TEXT = {
   lockClose: 'Slotje sluiten',
   lockOpen: 'Bewerken ontgrendelen',
   locked: 'Vergrendeld',
-  unlocked: 'Ontgrendeld — sluit het slotje als je klaar bent',
+  unlocked: 'Ontgrendeld. Sluit het slotje als je klaar bent.',
   wrongCode: 'Foute code',
 
   geoSearching: 'Bezig met zoeken naar je locatie...',
