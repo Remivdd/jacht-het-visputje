@@ -1,6 +1,6 @@
 # ADR 0002: Aanmelden met Firebase Authentication en rollen in de databaseregels
 
-**Status:** voorgesteld
+**Status:** gebouwd volgens dit voorstel in mijlpaal 3 (08/12/2026), nog te bevestigen door Remi
 
 ## Context
 
@@ -32,6 +32,14 @@ Op een iPhone draait een app die op het beginscherm staat **los van Safari**. Ee
 - **Eén gedeeld account voor de hele jacht.** Eenvoudiger, maar je weet niet wie wat deed (DAT-04) en je kunt één jager niet uitsluiten zonder iedereen een nieuw wachtwoord te geven.
 - **Anoniem aanmelden.** Iedereen kan dat, dus het beschermt niets.
 - **Gewoon open laten zonder vervaldatum.** Werkt meteen en is de tijdelijke oplossing (mijlpaal 0), maar dan kan iedereen alles wissen.
+
+## Keuzes bij het bouwen
+
+- Een bewerker mag pinnen en tekeningen voorlopig nog definitief verwijderen. Zonder prullenbak zou anders niemand behalve de beheerder iets kunnen opruimen. Mijlpaal 4 (prullenbak, DAT-01) maakt dat alleen voor de beheerder.
+- De regels houden een telling op 0 of meer. Verlagen twee jagers tegelijk een telling van 1, dan weigert de database de tweede; die krijgt een melding.
+- Velden en vijvers moeten een id van de kaart hebben (`v...`, `w...`). Bestaande documenten met onbekende velden blijven bewerkbaar; alleen nieuwe onbekende velden worden geweigerd (DAT-03).
+- Afmelden wist de kopie van de gegevens op het toestel, voor een gedeelde gsm.
+- Leden worden voorlopig in de Firebase-console beheerd, niet in de app.
 
 ## Gevolgen
 

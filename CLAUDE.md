@@ -11,7 +11,9 @@ Jacht Het Visputje is een kaart-app voor de jacht in Wervik (velden, tellingen, 
 - Lokaal draaien: `python3 -m http.server 8000` in de root, dan http://localhost:8000
 - Unit tests: `npm test` (ingebouwde testrunner van Node, geen packages)
 - Browsertest tegen een nep-database: `npm run e2e`, of `node tests/e2e/scenario.cjs <map> <uitvoermap>` om twee versies te vergelijken
-- Uitrollen doet alleen Remi: `npx firebase-tools deploy --only hosting`
+- Browsertest tegen de emulators, met de regels: `npm run e2e:emulator` (Java nodig)
+- Databaseregels testen: `npm run test:rules` (Java nodig)
+- Uitrollen doet alleen Remi: `npx firebase-tools deploy --only hosting`, en de regels met `--only firestore:rules`
 
 ## Harde regels
 

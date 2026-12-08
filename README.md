@@ -30,7 +30,11 @@ De app is een gewone webpagina die je op het beginscherm van je gsm zet (PWA). E
 | `js/tap.js` | Wat een tik doet, per modus |
 | `js/sheet.js` | Veldpaneel: beschrijving en telling |
 | `js/pins.js`, `js/drawings.js`, `js/popover.js` | Pinnen, tekeningen, vijvernotities |
-| `js/lock.js` | Slotje (tijdelijk, wordt aanmelden in mijlpaal 3) |
+| `js/account.js` | Aanmelden, afmelden en de rol van de aangemelde jager |
+| `js/roles.js`, `js/permissions.js` | Wat elke rol mag (rekenwerk met tests, en de toepassing in de app) |
+| `js/firebase.js`, `js/firebase-config.js` | Verbinding met Firebase; projectgegevens (geen geheim) |
+| `firestore.rules` | Databaseregels: wie mag wat lezen en schrijven, met tests in `tests/rules/` |
+| `scripts/export-data.mjs` | Export van alle gegevens naar een JSON-bestand (alleen lezen) |
 | `js/geo.js` | Live locatie, blijft op het toestel |
 | `js/geometry.js` | Rekenwerk zonder scherm of database, met tests |
 | `js/texts.js` | Alle schermteksten die de code maakt |
@@ -61,7 +65,7 @@ npm run e2e
 
 Die maakt per stap een schermafbeelding in `test-results/e2e/`, bewaart de database op het einde in `final-db.json` en elk gevonden probleem in `problems.txt`.
 
-Dezelfde browsertest met de echte Firebase-bibliotheek tegen de Firestore-emulator. Die test ook tellen zonder verbinding. Vraagt daarnaast Java (voor de emulator) en `npm install` (voor de bibliotheek):
+Dezelfde browsertest met de echte Firebase-bibliotheek tegen de Firestore- en Auth-emulator, met de databaseregels uit `firestore.rules`. Die test ook aanmelden per rol en tellen zonder verbinding. Vraagt daarnaast Java (voor de emulators) en `npm install` (voor de bibliotheek):
 
 ```bash
 npm run e2e:emulator
@@ -69,7 +73,13 @@ npm run e2e:emulator
 
 Met `--denied` test `node tests/e2e/scenario.cjs . test-results/geweigerd --denied` een database die alles weigert, zoals nu de echte.
 
-GitHub Actions draait `npm test` bij elke pull request, en kijkt na of de Firebase-versie op het CDN bestaat.
+De databaseregels apart, tegen de Firestore-emulator (Java en `npm install` nodig):
+
+```bash
+npm run test:rules
+```
+
+GitHub Actions draait de unit tests en de regeltests bij elke pull request, en kijkt na of de Firebase-versie op het CDN bestaat.
 
 ## Uitrollen naar Firebase Hosting
 
@@ -92,7 +102,40 @@ De app staat dan op https://jacht-visputje.web.app. `firebase.json` bepaalt welk
 
 Luchtfoto's en lettertypes blijven een week in de cache van de browser. Geef vervangen tegels daarom een nieuwe bestandsnaam.
 
+## Aanmelden en databaseregels in gebruik nemen (eenmalig)
+
+Sinds mijlpaal 3 meldt elke jager zich aan met een eigen account, en bepaalt de database zelf wie wat mag. Doe dit in deze volgorde; de stappen 3 tot 5 gebeuren in de [Firebase-console](https://console.firebase.google.com/project/jacht-visputje).
+
+1. **Mijlpaal 0 eerst**: de tijdelijke regels, zodat de app weer werkt en de gegevens leesbaar zijn.
+2. **Export maken**, als back-up. In de map van de repo:
+
+```bash
+npm install
+```
+
+```bash
+node scripts/export-data.mjs
+```
+
+   Het bestand komt in `export/`. Bewaar het op een veilige plek; het gaat niet mee naar GitHub of naar de hosting.
+3. **Authentication**, tabblad *Sign-in method*: zet *E-mail/wachtwoord* aan.
+4. **Authentication**, tabblad *Users*: maak per jager een account met het e-mailadres van de jager en een willekeurig wachtwoord. De jager kiest daarna zelf een wachtwoord via "Wachtwoord vergeten?" in de app. Kopieer per account de *User UID*.
+5. **Firestore Database**: maak een collectie `members`. Per jager een document met als ID die UID, en twee velden van het type string: `name` (de naam) en `role` (`lid`, `bewerker` of `beheerder`). Begin met jezelf als `beheerder`.
+   - *lid*: kijken en notities schrijven
+   - *bewerker*: ook tellen, pinnen zetten en tekenen
+   - *beheerder*: ook leden beheren
+6. **Nieuwe app uitrollen**, zie hierboven, en aanmelden op https://jacht-visputje.web.app. Kijk na of je alles ziet.
+7. **Regels uitrollen**:
+
+```bash
+npx firebase-tools deploy --only firestore:rules
+```
+
+   Vanaf dan kan alleen een aangemelde jager met een document in `members` nog iets zien. De oude app op GitHub Pages werkt dan niet meer: geef iedereen de nieuwe link.
+
+Een nieuwe jager later toevoegen: stap 4 en 5 voor die persoon. Iemand uitsluiten: het document van die persoon in `members` verwijderen, of het account uitschakelen in *Authentication*.
+
 ## Configuratie
 
-- Firebase-project: `jacht-visputje`. De configuratie in `js/firebase.js` is geen geheim; wie wat mag, regelen de Firestore-regels in de Firebase-console.
+- Firebase-project: `jacht-visputje`. De configuratie in `js/firebase-config.js` is geen geheim; wie wat mag, regelen de databaseregels in `firestore.rules`.
 - Lettertypes: Big Shoulders Text en IBM Plex, SIL Open Font License 1.1, zie `fonts/LICENSE-*.txt`.

@@ -24,7 +24,7 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 - **CNT-01** Per veld een aantal hazen, patrijzen en fazanten, aan te passen met + en −. Nooit onder 0.
 - **CNT-02** Een telling aanpassen vraagt bewerkrecht.
 - **CNT-03** Op de kaart staat per soort een gekleurd bolletje met het aantal. Een veld met een telling krijgt een oranje rand.
-- **CNT-04** Twee jagers die tegelijk op hetzelfde veld tellen, verliezen geen tellingen. *Gedaan in mijlpaal 2.* Bekende grens: verlagen twee jagers op hetzelfde moment een telling van 1, dan staat er even 0 op het scherm en -1 in de database; de volgende tik zet dat recht.
+- **CNT-04** Twee jagers die tegelijk op hetzelfde veld tellen, verliezen geen tellingen. *Gedaan in mijlpaal 2.* Verlagen twee jagers op hetzelfde moment een telling van 1, dan weigert de database de tweede (sinds mijlpaal 3): de telling blijft 0 en die jager krijgt een melding.
 - **CNT-05** Tellingen per seizoen of per teldatum bijhouden, zodat je jaren kunt vergelijken. **(open)**
 
 ## Pinnen (PIN)
@@ -56,18 +56,18 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 
 ## Toegang en beveiliging (AUTH)
 
-- **AUTH-01** De database staat standaard dicht. Alleen wat de regels expliciet toelaten, mag. De regels staan in de repo (`firestore.rules`) en zijn getest. **(nieuw)**
-- **AUTH-02** Bewerkrecht wordt door de database afgedwongen, niet alleen door de app. Dit vervangt het slotje met code, waarvan de code nu leesbaar in de publieke broncode staat. **(nieuw)**
-- **AUTH-03** Wie mag kijken: iedereen met de link, of alleen aangemelde jagers? **(open, voorstel: alleen aangemelde jagers)**
-- **AUTH-04** Aanmelden met een eigen account per jager (e-mail en wachtwoord), aangemaakt door de beheerder. Zie ADR 0002. **(open)**
-- **AUTH-05** Rollen: *lid* (kijken en notities), *bewerker* (ook tellen, pinnen, tekenen), *beheerder* (ook leden beheren, exporteren, prullenbak legen). **(open)**
+- **AUTH-01** De database staat standaard dicht. Alleen wat de regels expliciet toelaten, mag. De regels staan in de repo (`firestore.rules`) en zijn getest. *Gebouwd in mijlpaal 3; actief zodra Remi ze uitrolt.*
+- **AUTH-02** Bewerkrecht wordt door de database afgedwongen, niet alleen door de app. Dit vervangt het slotje met code, waarvan de code nu leesbaar in de publieke broncode staat. *Gebouwd in mijlpaal 3.*
+- **AUTH-03** Wie mag kijken: iedereen met de link, of alleen aangemelde jagers? *Gebouwd volgens het voorstel in mijlpaal 3: alleen aangemelde jagers. Nog te bevestigen door Remi.*
+- **AUTH-04** Aanmelden met een eigen account per jager (e-mail en wachtwoord), aangemaakt door de beheerder. Zie ADR 0002. *Gebouwd in mijlpaal 3, nog te bevestigen.*
+- **AUTH-05** Rollen: *lid* (kijken en notities), *bewerker* (ook tellen, pinnen, tekenen), *beheerder* (ook leden beheren, exporteren, prullenbak legen). *Gebouwd in mijlpaal 3, nog te bevestigen. Leden beheren gebeurt voorlopig in de Firebase-console.*
 
 ## Gegevens (DAT)
 
 - **DAT-01** Verwijderen is omkeerbaar: een verwijderde pin of tekening gaat 30 dagen naar een prullenbak. Alleen de beheerder kan definitief verwijderen. **(nieuw)**
 - **DAT-02** De beheerder kan alle gegevens exporteren (JSON) als back-up. **(nieuw)**
 - **DAT-03** Bestaande gegevens in de collecties `fields`, `pins`, `drawings` en `water` blijven bruikbaar. Een migratie gebeurt alleen na een export en met akkoord. **(nieuw)**
-- **DAT-04** Bij elke wijziging wordt bewaard wie het deed en wanneer. **(nieuw)**
+- **DAT-04** Bij elke wijziging wordt bewaard wie het deed en wanneer. **(nieuw)** *Sinds mijlpaal 3 bij elke nieuwe wijziging (`createdBy`, `updatedBy`, afgedwongen door de regels); tonen in de app volgt in mijlpaal 4.*
 
 ## Niet-functioneel (NFR)
 

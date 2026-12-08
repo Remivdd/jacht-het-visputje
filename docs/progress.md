@@ -6,7 +6,8 @@
 | 0. App terug aan de praat | **wacht op Remi** | Firestore-regels aanpassen in de console. Op 08/12/2026 weigert de database nog alles. |
 | 1. Opsplitsen | klaar, te reviewen | Zie hieronder |
 | 2. Robuust | klaar, te reviewen | Zie hieronder |
-| 3. Beveiliging | niet gestart | |
+| Veiligheidscontrole 1 en 2 | klaar | Geen kwetsbaarheden; één klein punt in `firebase.json` opgelost |
+| 3. Beveiliging | klaar, te reviewen; **uitrollen door Remi** | Zie hieronder, en de stappen in de README |
 | 4. Gegevens veilig | niet gestart | |
 | 5. Offline app | niet gestart | |
 | 6. Open punten | niet gestart | |
@@ -68,10 +69,46 @@
 - De app zelf en de luchtfoto's werken nog niet zonder bereik als de pagina opnieuw geladen wordt. Dat is mijlpaal 5 (service worker).
 - De kopie op het toestel staat in de browser (IndexedDB). Op een gedeeld toestel kan een volgende gebruiker de laatst gekende gegevens zien, net zoals in de app zelf.
 
+## Veiligheidscontrole na mijlpaal 2 (08/12/2026)
+
+Geen kwetsbaarheden met ernst hoog of middel. Nagekeken: waar gegevens uit de database in de pagina komen (overal als tekst), de emulator-parameter (alleen op localhost), CI (alleen leesrechten, geen geheimen, acties vastgepind), de Firebase-configuratie. Eén klein punt opgelost: een uitrol vanuit de repo-map had `firestore-debug.log` (met lokale netwerkinstellingen) en `package-lock.json` online gezet.
+
+## Mijlpaal 3: beveiliging
+
+**Wat er veranderde**
+
+- `firestore.rules`: de database staat standaard dicht. Alleen leden lezen; elk lid schrijft notities; een bewerker ook tellingen, pinnen en tekeningen; alleen de beheerder beheert leden. De regels controleren ook de vorm (gekende velden, tellingen als geheel getal vanaf 0, pintypes, punten van tekeningen, kleuren) en dat elke wijziging de aangemelde gebruiker vermeldt.
+- Aanmelden met e-mail en wachtwoord, één account per jager. "Wachtwoord vergeten?" stuurt een mail. Je blijft aangemeld op het toestel.
+- Accountknop (waar het slotje stond) met naam, rol en afmelden. Afmelden wist de gegevens op het toestel.
+- Het slotje met code is weg. Knoppen die een rol niet mag gebruiken, zijn verborgen; een lid ziet bij de telling waarom.
+- Een account zonder lidmaatschap, of een database die weigert, geeft een duidelijke melding in plaats van een lege kaart.
+- `scripts/export-data.mjs`: export van alle gegevens naar `export/` (alleen lezen), als back-up voor de regels live gaan.
+
+**Hoe gecontroleerd**
+
+- 16 regeltests tegen de Firestore-emulator (`npm run test:rules`), ook in CI: niemand zonder account, account zonder lidmaatschap, lid, bewerker, beheerder, ongeldige gegevens, wie-schreef-wat, oudere documenten.
+- 33 unit tests.
+- De browsertest in drie standen zonder problemen. Tegen de emulators (24 stappen) met de echte Firebase-bibliotheek, de Auth-emulator en de echte regels: aanmelden met fout wachtwoord, als bewerker alles doen, offline tellen, afmelden, als lid (alleen kijken en notities), als account zonder lidmaatschap. De test controleert eerst dat de emulator de regels echt toepast.
+- Het exportscript tegen de emulators: zonder account weigeren de regels, als beheerder komt alles erin.
+- De echte database is niet aangeraakt; de regels zijn niet uitgerold.
+
+**Eerst nakijken door een mens**
+
+- `firestore.rules`: klopt wie wat mag?
+- De stappen in de README, "Aanmelden en databaseregels in gebruik nemen". De volgorde is belangrijk: eerst exporteren, dan accounts en `members`, dan de nieuwe app, en pas dan de regels.
+- Aanmelden op een iPhone met de app op het beginscherm.
+
+**Keuzes en grenzen**
+
+- AUTH-03 tot AUTH-05 zijn gebouwd volgens het voorstel in ADR 0002 (stopconditie: eenvoudigste veilige optie). Kijken zonder account kan dus niet meer.
+- Een bewerker kan pinnen en tekeningen nog definitief verwijderen, tot de prullenbak er is (mijlpaal 4).
+- De melding bij twee gelijktijdige verlagingen is alleen in de regeltests getest, niet in de browser.
+- Leden beheren gebeurt voorlopig in de Firebase-console.
+
 ## Open vragen
 
 - ADR 0001: akkoord met een statische PWA met Firebase in plaats van .NET? *(Remi: "begin maar", 08/12/2026)*
-- AUTH-03: mag iedereen met de link kijken, of alleen aangemelde jagers?
-- AUTH-04 en AUTH-05: eigen account per jager en de drie rollen, akkoord?
+- AUTH-03: alleen aangemelde jagers mogen kijken (zo gebouwd). Akkoord, of moet iedereen met de link kunnen kijken?
+- AUTH-04 en AUTH-05: eigen account per jager en de drie rollen (zo gebouwd). Akkoord?
 - CNT-05: tellingen per seizoen of per teldatum bijhouden?
 - De app staat nu op GitHub Pages. Pas na de verhuizing naar Firebase Hosting kan de repo privé.

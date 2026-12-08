@@ -12,7 +12,7 @@
 ### Hoog
 
 - **H1: de database is dicht.** Firestore stond in testmodus (30 dagen open). Sinds ongeveer 17/10/2026 weigert de database elke lees- en schrijfactie ("PERMISSION_DENIED", vastgesteld op 08/12/2026). Daarom lukt tellen niet en zijn pijlen onzichtbaar. De gegevens zijn niet gewist.
-- **H2: het slotje beschermt niets.** De code staat leesbaar in de publieke broncode, en de database controleert zelf geen rechten. Wie de projectgegevens uit de broncode haalt, kan alles wijzigen of wissen.
+- **H2: het slotje beschermt niets.** De code staat leesbaar in de publieke broncode, en de database controleert zelf geen rechten. Wie de projectgegevens uit de broncode haalt, kan alles wijzigen of wissen. *Opgelost in mijlpaal 3 (aanmelden, rollen, databaseregels), actief zodra de regels uitgerold zijn.*
 - **H3: verwijderen is definitief, zonder back-up.** Het gratis Firebase-plan maakt geen automatische back-ups. Een verkeerde tik of een kwaadwillige bezoeker kan pinnen en tekeningen voorgoed wissen.
 
 ### Middel
@@ -22,7 +22,7 @@
 - **M3: niets werkt offline.** De lokale cache van Firestore staat niet aan en er is geen service worker. Bovendien verbiedt de pagina de browser om iets te bewaren (`Cache-Control: no-cache`), zodat elke start 530 KB plus tegels downloadt. *Gegevens: opgelost in mijlpaal 2. App en tegels: mijlpaal 5.*
 - **M4: de kaart springt terug.** Elke wijziging van de schermgrootte zet de kaart op volledig beeld. Op een gsm gebeurt dat als het toetsenbord opent (een notitie typen) of als je het toestel draait. *Opgelost in mijlpaal 2.*
 - **M5: een pin bewerken werkt niet.** Na een tik op "Bewerken" sluit het venster meteen. De klik wordt na het vervangen van de inhoud nog eens gezien als een klik buiten het venster. Gevonden met de browsertest in mijlpaal 1. *Opgelost in mijlpaal 2.*
-- **M6: het slotje zit verstopt achter het veldpaneel.** Op een gsm bedekt het open veldpaneel de slotjesknop. Wie de telling opent, leest "Ontgrendel het slotje", maar kan er niet bij zonder het paneel eerst te sluiten. Dat verklaart mogelijk mee waarom tellen niet lukte. *Opgelost in mijlpaal 2: ontgrendelen kan vanuit het paneel.*
+- **M6: het slotje zit verstopt achter het veldpaneel.** *(Het slotje verdween in mijlpaal 3.)* Op een gsm bedekt het open veldpaneel de slotjesknop. Wie de telling opent, leest "Ontgrendel het slotje", maar kan er niet bij zonder het paneel eerst te sluiten. Dat verklaart mogelijk mee waarom tellen niet lukte. *Opgelost in mijlpaal 2: ontgrendelen kan vanuit het paneel.*
 
 ### Laag
 
