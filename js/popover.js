@@ -49,6 +49,9 @@ export function showWaterPopover(id, cx, cy) {
 }
 
 export function initPopover() {
-  // A click anywhere outside the popover closes it.
-  document.addEventListener('click', (e) => { if (!e.target.closest('#popover')) hidePopover(); });
+  // A click anywhere outside the popover closes it. The path is taken from the event,
+  // not from the target: a button inside the popover can replace the popover's content
+  // ("Bewerken"), after which the target is no longer inside it (M5).
+  const pop = $('#popover');
+  document.addEventListener('click', (e) => { if (!e.composedPath().includes(pop)) hidePopover(); });
 }
