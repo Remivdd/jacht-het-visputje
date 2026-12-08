@@ -25,7 +25,7 @@ De app werkt opnieuw, veilig en offline, met dezelfde functies als vandaag. Klaa
 
 0. **App terug aan de praat (Remi, in de Firebase-console).** Tijdelijke regels zonder vervaldatum. Geen code.
 1. **Opsplitsen zonder gedragswijziging.** `index.html`, `css/app.css`, `js/` in modules (`map`, `store`, `ui`, `geo`, `texts`, `firebase`), `data/world.json`. Lettertypes lokaal. README, CI met een eerste test. Controle: screenshots voor en na zijn gelijk.
-2. **Robuust.** Verbindingsstatus en duidelijke foutmeldingen (SYN-03), atomaire tellingen (CNT-04), kaart springt niet meer terug (MAP-06), offline cache van Firestore (SYN-02, gegevens).
+2. **Robuust.** Verbindingsstatus en duidelijke foutmeldingen (SYN-03), atomaire tellingen (CNT-04), kaart springt niet meer terug (MAP-06), offline cache van Firestore (SYN-02, gegevens). Daarnaast de fouten uit de analyse: pin bewerken (M5), slotje achter het paneel (M6), tekenbalk op gsm (L6), tekens verliezen in de beschrijving (L7), decimale komma (L8).
 3. **Beveiliging.** Aanmelden, rollen, `firestore.rules` met tests, slotje weg (AUTH-01 tot AUTH-05). Vooraf: export van alle gegevens.
 4. **Gegevens veilig.** Prullenbak met ongedaan maken, export voor de beheerder, wie en wanneer (DAT-01 tot DAT-04).
 5. **Offline app.** Service worker die de app, de kaartgegevens en de tegels bewaart (SYN-02, kaart). Versie onderaan (NFR-06).

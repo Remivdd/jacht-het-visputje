@@ -21,14 +21,19 @@
 - **M2: tellingen kunnen verloren gaan.** De app berekent het nieuwe aantal op het toestel en schrijft dat weg. Tellen twee jagers tegelijk op hetzelfde veld, dan overschrijft de ene de andere. Firestore heeft hiervoor een atomaire ophoging (`increment`).
 - **M3: niets werkt offline.** De lokale cache van Firestore staat niet aan en er is geen service worker. Bovendien verbiedt de pagina de browser om iets te bewaren (`Cache-Control: no-cache`), zodat elke start 530 KB plus tegels downloadt.
 - **M4: de kaart springt terug.** Elke wijziging van de schermgrootte zet de kaart op volledig beeld. Op een gsm gebeurt dat als het toetsenbord opent (een notitie typen) of als je het toestel draait.
+- **M5: een pin bewerken werkt niet.** Na een tik op "Bewerken" sluit het venster meteen. De klik wordt na het vervangen van de inhoud nog eens gezien als een klik buiten het venster. Gevonden met de browsertest in mijlpaal 1.
+- **M6: het slotje zit verstopt achter het veldpaneel.** Op een gsm bedekt het open veldpaneel de slotjesknop. Wie de telling opent, leest "Ontgrendel het slotje", maar kan er niet bij zonder het paneel eerst te sluiten. Dat verklaart mogelijk mee waarom tellen niet lukte.
 
 ### Laag
 
-- **L1: alles in één bestand.** Moeilijk na te lezen, en elke wijziging geeft een onleesbare diff.
+- **L1: alles in één bestand.** Moeilijk na te lezen, en elke wijziging geeft een onleesbare diff. *Opgelost in mijlpaal 1.*
 - **L2: kaartgegevens niet reproduceerbaar.** Het script dat velden, gewassen en tegels maakte, zit niet in de repo. De gewassen veranderen elk jaar.
 - **L3: HTML via `innerHTML`.** Beschrijvingen worden ontsmet door alleen `<` te vervangen. Dat volstaat nu, maar `textContent` is veiliger en eenvoudiger.
-- **L4: externe lettertypes.** Google Fonts wordt bij elke start opgehaald: werkt niet offline, en stuurt het IP-adres van de gebruiker naar Google (GDPR). Beter lokaal meeleveren.
+- **L4: externe lettertypes.** Google Fonts wordt bij elke start opgehaald: werkt niet offline, en stuurt het IP-adres van de gebruiker naar Google (GDPR). Beter lokaal meeleveren. *Opgelost in mijlpaal 1.*
 - **L5: Firebase-bibliotheek van een CDN** (versie 10.13.0). Werkt, maar de versie moet nagekeken worden en offline moet ze uit de cache komen.
+- **L6: de tekenbalk is groot op een gsm.** Hij loopt over drie regels en bedekt bijna een derde van de kaart.
+- **L7: typen in de veldbeschrijving kan tekens verliezen.** Elke synchronisatie zet het tekstvak terug op de opgeslagen tekst, ook terwijl je nog typt.
+- **L8: getallen met een punt.** De afstand tot het jachtgebied staat er als "3.4 km" in plaats van "3,4 km".
 
 ## Wat goed is en blijft
 
