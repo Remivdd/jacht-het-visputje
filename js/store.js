@@ -7,7 +7,7 @@
 // handle a rejection (for example no access), see feedback.js.
 import {
   db, auth, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, increment,
-  terminate, clearIndexedDbPersistence,
+  getDocsFromServer, terminate, clearIndexedDbPersistence,
 } from './firebase.js';
 
 const COLLECTIONS = ['fields', 'pins', 'drawings', 'water'];
@@ -122,6 +122,15 @@ export function watchMember(memberUid, onChange, onError) {
     if (!snap.exists() && snap.metadata.fromCache) return;
     onChange(snap.exists() ? snap.data() : null);
   }, onError);
+}
+
+/**
+ * Reads a whole collection as { id: data }, from the server and never from the copy on
+ * this device: a backup must be complete (DAT-02). Fails without a connection.
+ */
+export async function readFromServer(name) {
+  const snap = await getDocsFromServer(collection(db, name));
+  return Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
 }
 
 /** Removes the copy of the data on this device, for example after signing out. */

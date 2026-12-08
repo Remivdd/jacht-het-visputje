@@ -94,6 +94,25 @@ export const TEXT = {
   roleLabel: { lid: 'Lid', bewerker: 'Bewerker', beheerder: 'Beheerder' },
   noEditRight: 'Daarvoor heb je bewerkrecht nodig. Vraag het aan de beheerder.',
 
+  // Backup for the beheerder (DAT-02).
+  exportStart: 'Back-up maken',
+  exportBusy: 'Gegevens ophalen...',
+  exportSave: 'Back-up bewaren',
+  exportContents: (counts) => {
+    const words = { fields: ['veld', 'velden'], pins: ['pin', 'pinnen'], drawings: ['tekening', 'tekeningen'], water: ['vijver', 'vijvers'], members: ['lid', 'leden'] };
+    return Object.entries(words)
+      .filter(([name]) => counts && typeof counts[name] === 'number')
+      .map(([name, [one, more]]) => counts[name] + ' ' + (counts[name] === 1 ? one : more))
+      .join(', ');
+  },
+  exportReady: (contents) => 'Klaar: ' + contents + '. Tik op Back-up bewaren en kies bv. Google Drive.',
+  exportDownloaded: (contents) => 'Gedownload: ' + contents + '. Bewaar het bestand op een veilige plek, bv. in Google Drive.',
+  exportShared: (contents) => 'Doorgegeven: ' + contents + '. Kijk na of het bestand goed bewaard is.',
+  exportOffline: 'Een back-up maken lukt alleen met verbinding.',
+  exportFailed: (e) => (e && e.code === 'permission-denied'
+    ? 'Back-up mislukt: geen toegang. Alleen een beheerder kan een back-up maken.'
+    : 'Back-up mislukt. Probeer het opnieuw.'),
+
   geoSearching: 'Bezig met zoeken naar je locatie...',
   geoUnsupported: 'Geolocatie wordt niet ondersteund door deze browser.',
   geoDenied: 'Locatietoegang geweigerd. Zet dit aan in je browser- of telefooninstellingen.',

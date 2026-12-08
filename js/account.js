@@ -7,6 +7,7 @@ import {
   auth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
 } from './firebase.js';
 import { watchMember, clearLocalCopy } from './store.js';
+import { initBackup, resetBackup } from './backup.js';
 
 const input = { authReady: false, user: null, member: undefined, memberError: null };
 let stopMember = null;
@@ -25,6 +26,7 @@ function render() {
 
   state.role = input.member.role;
   document.body.classList.toggle('can-edit', canEdit(state.role));
+  document.body.classList.toggle('is-admin', state.role === 'beheerder');
   $('#accountName').textContent = input.member.name || input.user.email || '';
   $('#accountRole').textContent = TEXT.roleLabel[state.role];
   $('#accountEmail').textContent = input.user.email || '';
@@ -101,7 +103,10 @@ export function initAccount({ ready }) {
   $('#authReset').onclick = requestReset;
   $('#authMessageSignOut').onclick = leave;
   $('#signOutBtn').onclick = leave;
-  $('#fabAccount').onclick = () => $('#accountPanel').classList.toggle('show');
+  $('#fabAccount').onclick = () => {
+    if (!$('#accountPanel').classList.toggle('show')) resetBackup();
+  };
+  initBackup();
 
   onAuthStateChanged(auth, (user) => {
     input.authReady = true;

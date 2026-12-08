@@ -76,6 +76,7 @@ const SEED = {
 const USERS = {
   bewerker: { email: 'bewerker@visputje.test', password: 'Bewerker-test-1', uid: 'uidBewerker', member: { name: 'Bewerker Test', role: 'bewerker' } },
   lid: { email: 'lid@visputje.test', password: 'Lid-test-1', uid: 'uidLid', member: { name: 'Lid Test', role: 'lid' } },
+  beheerder: { email: 'beheerder@visputje.test', password: 'Beheerder-test-1', uid: 'uidBeheerder', member: { name: 'Beheerder Test', role: 'beheerder' } },
   // Has an account but no membership yet.
   nieuw: { email: 'nieuw@visputje.test', password: 'Nieuw-test-1', uid: 'uidNieuw', member: null },
 };
@@ -100,6 +101,19 @@ function expectedDb() {
     ],
     water: { w1: { notes: 'Vijver aan de hoeve, 2 m diep', updatedBy: b } },
   };
+}
+
+// DAT-02: the backup the beheerder downloads holds everything, members included.
+function checkBackup(backup, problems) {
+  const c = backup.collections || {};
+  const ok = (cond, message) => { if (!cond) problems.push('backup: ' + message); };
+  ok(backup.project && /^\d{4}-\d{2}-\d{2}T/.test(backup.exportedAt), 'has project and time');
+  ok(c.fields && c.fields.v11 && c.fields.v11.hazen === 3, 'holds the counts of v11');
+  ok(c.pins && Object.keys(c.pins).length === 1, 'holds the one pin');
+  ok(c.drawings && Object.keys(c.drawings).length === 3, 'holds the three drawings');
+  ok(c.water && c.water.w1 && /2 m diep/.test(c.water.w1.notes), 'holds the pond notes');
+  ok(c.members && Object.keys(c.members).length === 3
+    && Object.values(c.members).some((m) => m.role === 'beheerder'), 'holds the three members');
 }
 
 // ---------- Firestore emulator over REST (admin access, bypasses the rules) ----------
@@ -518,6 +532,7 @@ async function main() {
     await page.click('#fabAccount');
     check(await text('#accountName') === USERS.bewerker.member.name, 'account panel shows the name');
     check(await text('#accountRole') === 'Bewerker', 'account panel shows the role');
+    check(!(await page.isVisible('#exportBtn')), 'no backup button for a bewerker');
     await shot('account');
     await page.click('#fabAccount');
     await signOut();
@@ -543,6 +558,42 @@ async function main() {
     await page.click('#sheetClose');
     await page.waitForTimeout(800);
     await shot('lid');
+    await signOut();
+
+    // DAT-02: the beheerder makes a backup, with the data straight from the server.
+    await signIn(USERS.beheerder);
+    await waitForText('#syncStatus', /Verbonden/);
+    await page.click('#fabAccount');
+    check(await page.isVisible('#exportBtn'), 'a beheerder sees the backup button');
+    // Without a connection: a clear message instead of an incomplete backup.
+    offlineOnPurpose = true;
+    await context.setOffline(true);
+    await page.click('#exportBtn');
+    await waitForText('#exportInfo', /alleen met verbinding/);
+    await context.setOffline(false);
+    await waitForText('#syncStatus', /Verbonden/, 15000);
+    offlineOnPurpose = false;
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#exportBtn')]);
+    check(/^visputje-\d{4}-\d{2}-\d{2}-\d{6}\.json$/.test(download.suggestedFilename()), 'backup file name ' + download.suggestedFilename());
+    const backupFile = path.join(outDir, 'backup.json');
+    await download.saveAs(backupFile);
+    checkBackup(JSON.parse(fs.readFileSync(backupFile, 'utf8')), problems);
+    await waitForText('#exportInfo', /^Gedownload: .*3 leden\./);
+    await shot('back-up');
+    // On a phone a second tap hands the file to the share sheet (for example Google Drive).
+    await page.evaluate(() => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (q === '(pointer: coarse)' ? { matches: true } : real(q));
+      navigator.canShare = () => true;
+      navigator.share = async ({ files }) => { globalThis.__sharedFile = { name: files[0].name, size: files[0].size }; };
+    });
+    await page.click('#exportBtn');
+    await waitForText('#exportBtn', /Back-up bewaren/);
+    await page.click('#exportBtn');
+    await waitForText('#exportInfo', /^Doorgegeven: /);
+    const shared = await page.evaluate(() => globalThis.__sharedFile);
+    check(shared && /^visputje-.*\.json$/.test(shared.name) && shared.size > 200, 'phone hands the backup to the share sheet');
+    await page.click('#fabAccount');
     await signOut();
 
     // AUTH-04: an account without membership sees nothing.

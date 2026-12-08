@@ -497,7 +497,10 @@ body.can-edit .edit-hint{display:none}
 .account-name{font-weight:600;font-size:15px}
 .account-role{font-family:var(--font-mono);font-size:12.5px;color:var(--accent-strong)}
 .account-email{font-size:13px;color:var(--ink-dim);overflow-wrap:anywhere}
-#signOutBtn{margin-top:8px}
+#signOutBtn,#exportBtn{margin-top:8px}
+.export-info{font-size:13px;color:var(--ink-dim)}
+.export-info:empty{display:none}
+body:not(.is-admin) .admin-only{display:none}
 
 /* legend / info panel */
 #infoToggle{

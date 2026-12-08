@@ -139,6 +139,17 @@ export function onSnapshot(ref, ...args) {
   };
 }
 
+// Reading from the "server" fails like the real one without a connection.
+export async function getDocsFromServer(ref) {
+  if (globalThis.__FAKE_DENIED) throw deniedError();
+  if (!navigator.onLine) {
+    const err = new Error('Failed to get documents from server.');
+    err.code = 'unavailable';
+    throw err;
+  }
+  return snapshotOf(ref.name);
+}
+
 export async function setDoc(ref, data, options) {
   await write('set', ref.name, ref.id, data);
   const current = coll(ref.name).get(ref.id);
