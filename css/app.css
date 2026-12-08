@@ -477,6 +477,11 @@ main{
 
 @media (max-width:480px){
   h1{font-size:19px}
+  /* L6: the draw toolbar on a phone takes two compact rows instead of three large ones */
+  .toolbar{padding:8px;gap:8px;bottom:10px;justify-content:center;width:max-content;max-width:calc(100vw - 16px)}
+  .toolbar .opt{padding:10px 14px;font-size:16px;border-radius:12px;gap:6px}
+  .toolbar .swatch{width:30px;height:30px}
+  .toolbar .sep{display:none}
   .fab{width:58px;height:58px}
   #sheet{padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
 }
