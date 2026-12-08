@@ -33,6 +33,8 @@ export const TEXT = {
   saveFailed: (e) => (e && e.code === 'permission-denied'
     ? 'Niet opgeslagen: geen toegang tot de database.'
     : 'Niet opgeslagen. Probeer het opnieuw.'),
+  // The rules refuse a count below zero: someone else lowered it at the same moment.
+  countConflict: 'Niet opgeslagen: iemand anders paste deze telling net aan.',
   saved: 'Opgeslagen',
   savedOffline: 'Bewaard. Wordt verstuurd zodra er bereik is.',
 

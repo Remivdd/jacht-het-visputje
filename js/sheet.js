@@ -5,6 +5,7 @@ import { state } from './state.js';
 import { TEXT } from './texts.js';
 import { SPECIES, SPECIES_COLORS, TERRITORY_NAMES } from './config.js';
 import { countOf, countChange, nextCount } from './geometry.js';
+import { toast } from './toast.js';
 import { mayEdit, requireEdit } from './permissions.js';
 import { openDrawToolbar } from './drawings.js';
 import { reportFailure } from './feedback.js';
@@ -58,8 +59,10 @@ function changeCount(species, delta) {
   // Without a connection this stays pending until it is back; the local copy already
   // has the new count, so the screen does not wait. If the change is refused, show
   // what is really stored again.
-  reportFailure(changeFieldCount(id, species, step), () => {
+  reportFailure(changeFieldCount(id, species, step), (e) => {
     if (state.selectedFieldId === id) fillSheetFromData(id);
+    // A bewerker whose decrease is refused: the count would have gone below zero.
+    if (e.code === 'permission-denied' && step < 0 && mayEdit()) toast(TEXT.countConflict, 4500);
   });
 }
 
