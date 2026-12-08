@@ -172,7 +172,14 @@ async function main() {
   const page = await context.newPage();
   const problems = [];
   const check = (ok, message) => { if (!ok) problems.push('check: ' + message); };
-  page.on('console', (m) => { if (m.type() === 'error') problems.push('console: ' + m.text()); });
+  // While the test has cut the network on purpose, failed requests are expected.
+  let offlineOnPurpose = false;
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    if (offlineOnPurpose && m.text().includes('ERR_INTERNET_DISCONNECTED')) return;
+    const where = m.location() && m.location().url;
+    problems.push('console: ' + m.text() + (where ? ' (' + where + ')' : ''));
+  });
   page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
 
   // Track tile requests, so screenshots wait until the aerial photos are in.
@@ -435,6 +442,7 @@ async function main() {
       await page.click('#zoomFit');
       await settle(300);
       await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+      offlineOnPurpose = true;
       await context.setOffline(true);
       await waitForText('#syncStatus', /Offline/);
       await tapWorld(FIELD.x, FIELD.y);
@@ -444,9 +452,13 @@ async function main() {
       await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
       await page.waitForTimeout(500);
       check(await text('.stepper[data-field="hazen"] .val') === '4', 'count goes up while offline');
+      await waitForText('#syncStatus', /Niet verstuurd/);
+      await page.click('#syncStatus');
+      await waitForText('#toast', /zodra er bereik is/);
       await shot('offline-geteld');
       await context.setOffline(false);
       await waitForText('#syncStatus', /Verbonden/, 30000);
+      offlineOnPurpose = false;
       const until = Date.now() + 15000;
       let hazen;
       while (Date.now() < until) {
