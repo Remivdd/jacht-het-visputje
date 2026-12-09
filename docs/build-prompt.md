@@ -31,6 +31,13 @@ De app werkt opnieuw, veilig en offline, met dezelfde functies als vandaag. Klaa
 5. **Offline app.** Service worker die de app, de kaartgegevens en de tegels bewaart (SYN-02, kaart). Versie onderaan (NFR-06).
 6. **Open punten**, pas na akkoord: tellingen per seizoen (CNT-05), script voor de kaartgegevens (NFR-07).
 
+Nieuwe wensen van Remi (09/12/2026), in deze volgorde voor mijlpaal 4 en 5:
+
+7. **Traques en tellingen tonen.** Traquenummers met kleur (TRQ-01 tot TRQ-04). Tellingen standaard niet op de kaart, een overzicht om ze te tonen, diertjes naast het aantal (CNT-03).
+8. **Tellingen per datum.** Een telling starten, verder tellen, afsluiten met een eindtotaal, overzicht (CNT-05 tot CNT-09). Nieuwe collectie en regels; oude tellingen blijven.
+9. **Afdrukken naar pdf** (PRT-01, PRT-02).
+10. Daarna, wat Remi kiest uit de inspiratie: jachtdag plannen, afschot per traque, standplaatsen en veiligheidszones, wind en zon, dichtheid per 100 ha, export naar Excel.
+
 ## Werklus
 
 - Kleine stappen. Na elke wijziging de gerichte tests draaien en de app in de browser bekijken.
