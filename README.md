@@ -28,7 +28,9 @@ De app is een gewone webpagina die je op het beginscherm van je gsm zet (PWA). E
 | `js/feedback.js` | Melden of iets opgeslagen is |
 | `js/map-render.js`, `js/map-view.js` | Kaart tekenen; verschuiven en zoomen |
 | `js/tap.js` | Wat een tik doet, per modus |
-| `js/sheet.js` | Veldpaneel: beschrijving en telling |
+| `js/sheet.js` | Veldpaneel: traquenummer, beschrijving en telling |
+| `js/traques.js` | Traquenummers en hun kleur (rekenwerk met tests) |
+| `js/counts.js`, `js/counts-panel.js` | Totalen van een telling (met tests); het overzicht van de tellingen |
 | `js/pins.js`, `js/drawings.js`, `js/popover.js` | Pinnen, tekeningen, vijvernotities |
 | `js/account.js` | Aanmelden, afmelden en de rol van de aangemelde jager |
 | `js/roles.js`, `js/permissions.js` | Wat elke rol mag (rekenwerk met tests, en de toepassing in de app) |
@@ -111,7 +113,7 @@ Een back-up vooraf kan niet: de testregels van de database zijn verlopen en die 
 
 1. **Aanmelden aanzetten.** *Authentication*, tabblad *Sign-in method*: zet *E-mail/wachtwoord* aan (alleen de eerste schakelaar, niet de aanmeldlink zonder wachtwoord). Tabblad *Settings*, *User actions*: vink *Enable create (sign-up)* uit. Dan maak alleen jij accounts aan, niemand anders kan zich registreren.
 2. **Je eigen account.** *Authentication*, tabblad *Users*, *Add user*: je e-mailadres en een sterk wachtwoord dat je zelf kiest. Kopieer daarna de *User UID* van dat account.
-3. **Jezelf beheerder maken.** *Firestore Database*, tabblad *Data*, *Start collection*: collectie-ID `members`. Als document-ID plak je je UID. Voeg twee velden toe, allebei van het type *string*: `name` met je naam en `role` met `beheerder`.
+3. **Jezelf beheerder maken.** *Firestore Database*, tabblad *Data*, *Start collection* in de linkerkolom: collectie-ID `members`. Als document-ID plak je je UID. Voeg twee velden toe, allebei van het type *string*: `name` met je naam en `role` met `beheerder`. Alles in kleine letters, ook de veldnamen: `Role` of `Beheerder` werkt niet.
 4. **Regels publiceren.** *Firestore Database*, tabblad *Rules*: vervang alle tekst door de inhoud van [`firestore.rules`](firestore.rules) (op GitHub via de knop *Raw* of het kopieericoon) en klik *Publish*. Vanaf dan kan alleen een aangemelde jager met een document in `members` nog iets zien of doen.
 5. **Nieuwe app online zetten.** Kies één van de twee:
    - In de browser: voeg de pull request van deze versie samen met `main` op GitHub. GitHub Pages toont de nieuwe app binnen enkele minuten op https://remivdd.github.io/jacht-het-visputje/. Dat werkt zolang de repo openbaar is.
@@ -123,6 +125,8 @@ Een back-up vooraf kan niet: de testregels van de database zijn verlopen en die 
    - *beheerder*: ook leden beheren en back-ups maken
 
 Iemand uitsluiten: het document van die persoon in `members` verwijderen, of het account uitschakelen in *Authentication*.
+
+**Bij een nieuwe versie met andere regels.** Verandert `firestore.rules` in een pull request, plak de nieuwe regels dan eerst in de console (stap 4) en voeg pas daarna samen. De nieuwe regels laten alles toe wat de vorige toelieten, dus de app die nu online staat blijft werken. Andersom weigert de database wat de nieuwe app voor het eerst bewaart.
 
 Een back-up kan ook met een computer, in de map van de repo na `npm install`. Het script vraagt je wachtwoord zonder het te tonen, en schrijft hetzelfde bestand als de knop in `export/`:
 
