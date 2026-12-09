@@ -71,18 +71,19 @@ Overzicht (CNT-07): open tellingen eerst, dan op datum (nieuwste eerst), de oude
 
 ### 2.2b Traques
 
-1. Tik op een veld: het veldpaneel opent, met het traquenummer (of "geen").
-2. Met bewerkrecht: vul een nummer van 1 tot 99 in, of maak het vak leeg. Het wordt meteen bewaard.
-3. Op de kaart loopt één lijn in de kleur van de traque rond alle velden met dat nummer, ongeveer 6 m buiten de perceelsgrenzen; de grenzen tussen die velden zijn dun en zacht. Het nummer staat één keer in een rondje.
+1. Tik op een veld: het veldpaneel opent, met de traquecode (of "geen").
+2. Met bewerkrecht: vul de dag en een letter in, bv. 1A, 1B of 2A, of maak het vak leeg. Het wordt meteen bewaard. Een kleine letter wordt een hoofdletter; een ongeldige code (0A, 1AB) geeft een melding en wordt niet bewaard.
+3. Op de kaart loopt één lijn in de kleur van de traque rond alle velden met die code, ongeveer 6 m buiten de perceelsgrenzen; de grenzen tussen die velden zijn dun en zacht. De code staat één keer in een ovaal. De letter bepaalt de kleur: A rood, B blauw, C groen, D geel.
 4. "Tekenen" vanuit dat veldpaneel kiest de kleur van de traque.
+5. In de legende staan de traques per dag, elk met een vinkje. Een dag uitvinken verbergt zijn traques, en de pijlen en bolletjes in hun kleur die erbij liggen. Het toestel onthoudt welke dagen verborgen zijn; de andere jagers zien niets veranderen.
 
 ### 2.2c Afdrukken (sinds mijlpaal 9)
 
 1. Tik op "Afdrukken" onderaan de kaart. De kaart gaat in `print-select`; de andere knoppen verdwijnen en onderaan staat een balk.
-2. Tik velden aan om ze op te nemen, nog eens om ze weg te laten. Een knop per traque neemt in één keer alle velden van die traque op, of laat ze allemaal weg als ze al gekozen waren. De kaart schuift dan naar de gekozen velden, boven de balk.
+2. Tik velden aan om ze op te nemen, nog eens om ze weg te laten. De balk toont per dag een knop voor de hele dag en een knop per traque; die nemen in één keer alle velden op, of laten ze allemaal weg als ze al gekozen waren. De kaart schuift dan naar de gekozen velden, boven de balk.
 3. "Voorbeeld" toont de pagina's zoals ze op papier komen. Bovenaan: titel (standaard "Jachtdag"), datum (standaard vandaag) en een telling om mee te drukken (standaard de telling die op de kaart staat, of geen). Elke wijziging werkt de pagina's meteen bij.
-4. Pagina 1: de luchtfoto rond de gekozen velden, liggend of staand naargelang de vorm, met wat errond ligt iets bleker. Daarop de lijn rond elke traque, de traquenummers, per gekozen veld een label (1a, 1b, of alleen het nummer als de traque één veld heeft, of a, b zonder traque), pijlen, bolletjes, pinnen en straatnamen, en met een telling de aantallen per veld. Onderaan een legende, een schaalbalk en het noorden.
-5. Daarna de velden per traque: label, gewas, oppervlakte, jachtgebied en beschrijving, met een telling ook de aantallen. Past het niet op één pagina, dan loopt de lijst door op de volgende, met de naam van de traque opnieuw erboven.
+4. Pagina 1 is het overzicht: de luchtfoto rond de gekozen velden, liggend of staand naargelang de vorm, met wat errond ligt iets bleker. Daarop de lijn en de code van elke gekozen traque, pijlen en bolletjes van die traques (en die bij geen traque horen), pinnen en straatnamen, en met een telling de aantallen per veld. Onderaan de traques per dag, de pinnen, een schaalbalk en het noorden.
+5. Daarna één pagina per traque, dag na dag en letter na letter: de code en de dag als titel, de kaart van die traque van dichtbij (de andere gekozen traques bleker), de velden genummerd 1, 2, 3 van noord naar zuid, en eronder per nummer de beschrijving, met een telling ook de aantallen. De kaart is minstens 95 mm hoog; wat er niet onder past, loopt door op een volgende pagina. Gekozen velden zonder traque komen als laatste op een pagina "Zonder traque". Gewas, oppervlakte en jachtgebied staan niet op de afdruk.
 6. "Afdrukken of pdf" wacht tot de luchtfoto's geladen zijn en opent het afdrukvenster van de browser. Daar kies je een printer of "Opslaan als PDF". De pdf heet zoals de titel met de datum.
 7. "Terug" gaat terug naar de kaart met dezelfde keuze; "Annuleren" wist de keuze.
 
@@ -124,7 +125,7 @@ Bestaande collecties blijven (DAT-03). Velden met **(nieuw)** komen erbij; besta
 
 | Collectie | Document-id | Velden |
 |---|---|---|
-| `fields` | veld-id uit de kaart (`v1`...) | `hazen`, `patrijzen`, `fazanten` (getal), `notes` (tekst), `traque` (geheel getal 1 tot 99, of leeg) **(nieuw)**, `updatedAt`, `updatedBy` **(nieuw)** |
+| `fields` | veld-id uit de kaart (`v1`...) | `hazen`, `patrijzen`, `fazanten` (getal), `notes` (tekst), `traque` (tekst als `1A`: dag 1 tot 99 en één hoofdletter; een geheel getal 1 tot 99 voor een dag zonder letter; of leeg) **(nieuw)**, `updatedAt`, `updatedBy` **(nieuw)** |
 | `pins` | automatisch | `type`, `desc`, `x`, `y`, `createdAt`, `createdBy` **(nieuw)**, `deletedAt` **(nieuw)** |
 | `drawings` | automatisch | `type` (`arrow`, `dot`), `points` (lijst van `{x, y}`), `color`, `createdAt`, `createdBy` **(nieuw)**, `deletedAt` **(nieuw)** |
 | `water` | vijver-id uit de kaart (`w1`...) | `notes`, `updatedAt` **(nieuw)**, `updatedBy` **(nieuw)** |

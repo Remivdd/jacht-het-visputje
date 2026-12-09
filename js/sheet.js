@@ -97,7 +97,7 @@ function saveNotes() {
   reportFailure(saveFieldNotes(id, notes));
 }
 
-/** Saves the traque number when it changed and is valid (TRQ-01). */
+/** Saves the traque code when it changed and is valid (TRQ-01). */
 function saveTraque() {
   const id = state.selectedFieldId;
   if (!id || !mayEdit()) return;

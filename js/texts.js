@@ -58,8 +58,9 @@ export const TEXT = {
   dot: 'Bolletje',
   arrowTapEnd: 'Tik nu op het eindpunt van de pijl',
 
-  traqueInvalid: 'Kies een traquenummer van 1 tot 99, of maak het vak leeg.',
-  traqueSaved: (n) => (n === null ? 'Veld zit in geen traque meer' : 'Veld zit in traque ' + n),
+  traqueInvalid: 'Typ de dag en een letter, bv. 1A of 2C, of maak het vak leeg.',
+  traqueSaved: (code) => (code === null ? 'Veld zit in geen traque meer' : 'Veld zit in traque ' + code),
+  dayName: (day) => 'Dag ' + day,
 
   // Overview of the counts (CNT-05 to CNT-09).
   speciesName: { hazen: 'Hazen', patrijzen: 'Patrijzen', fazanten: 'Fazanten' },
@@ -153,10 +154,9 @@ export const TEXT = {
     : 'Back-up mislukt. Probeer het opnieuw.'),
 
   // Printing (PRT-01, PRT-02).
-  printPickHint: 'Tik de velden aan die je wilt afdrukken, of kies een hele traque.',
+  printPickHint: 'Kies een dag of een traque, of tik de velden aan die je wilt afdrukken.',
   printPicked: (n) => (n === 1 ? '1 veld gekozen.' : n + ' velden gekozen.') + ' Tik een veld nog eens aan om het weg te laten.',
   printNoTraques: 'Er zijn nog geen traques. Tik de velden aan.',
-  printTraqueChip: (n) => 'Traque ' + n,
   printDefaultTitle: 'Jachtdag',
   printNoCount: 'Geen telling',
   printLoading: 'Kaart laden...',
@@ -166,8 +166,7 @@ export const TEXT = {
   printTraque: (n) => 'Traque ' + n,
   printNoTraque: 'Zonder traque',
   printContinued: ' (vervolg)',
-  printListTitle: 'Velden per traque',
-  printColumns: ['Veld', 'Gewas', 'Opp.', 'Jachtgebied', 'Beschrijving'],
+  printColumns: ['Veld', 'Beschrijving'],
   printSpeciesShort: { hazen: 'Haas', patrijzen: 'Patr.', fazanten: 'Faz.' },
   printNorth: 'N',
   printMadeOn: (date) => 'Jacht Het Visputje, afgedrukt op ' + date,

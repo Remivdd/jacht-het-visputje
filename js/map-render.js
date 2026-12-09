@@ -6,9 +6,15 @@ import { state } from './state.js';
 import { SPECIES, SPECIES_COLORS, PIN_COLOR, PIN_TYPES } from './config.js';
 import { hasCounts, countOf, arrowHead, badgeOffsets } from './geometry.js';
 import {
-  traqueOf, traqueColor, traqueTextColor, traqueGroups, boundsOf, ringStrokeWidth, TRAQUE_GAP,
+  traqueOf, traqueColor, traqueDay, traqueTextColor, traqueGroups, boundsOf, ringStrokeWidth, drawingTraques, TRAQUE_GAP,
 } from './traques.js';
 import { LEGACY_COUNT } from './counts.js';
+import { isDayShown } from './traque-days.js';
+
+/** The traques of the days shown in the legend (TRQ-05). */
+function shownTraques() {
+  return traqueGroups(WORLD.fields, state.fieldsData).filter((t) => isDayShown(t.day));
+}
 
 /** The counts of the count chosen in the overview, by field id; null when none is shown. */
 function shownCounts() {
@@ -95,7 +101,8 @@ export function refreshFieldOutlines() {
   document.querySelectorAll('.field-shape').forEach((p) => {
     const fd = state.fieldsData[p.dataset.id];
     p.classList.toggle('has-data', !!(counts && hasCounts(counts[p.dataset.id])));
-    const color = traqueColor(traqueOf(fd));
+    const code = traqueOf(fd);
+    const color = code !== null && isDayShown(traqueDay(code)) ? traqueColor(code) : null;
     p.classList.toggle('in-traque', color !== null);
     if (color) p.style.setProperty('--traque', color);
     else p.style.removeProperty('--traque');
@@ -109,9 +116,9 @@ export function refreshFieldOutlines() {
  */
 export function traqueRing(t, fields, maskPrefix = 'traqueMask') {
   const ring = svgEl('g', { class: 'traque-ring' });
-  ring.dataset.traque = t.number;
+  ring.dataset.traque = t.code;
   const box = boundsOf(fields, 600);
-  const maskId = maskPrefix + t.number;
+  const maskId = maskPrefix + t.code;
   const mask = svgEl('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: box.x, y: box.y, width: box.w, height: box.h });
   mask.appendChild(svgEl('rect', { x: box.x, y: box.y, width: box.w, height: box.h, fill: '#fff' }));
   const inner = svgEl('g', { fill: '#000', stroke: '#000', 'stroke-width': 2 * TRAQUE_GAP, 'stroke-linejoin': 'round' });
@@ -131,27 +138,38 @@ export function updateTraqueLines() {
   if (g) g.setAttribute('stroke-width', ringStrokeWidth(state.scale));
 }
 
-/** Each traque: one line around it, and its number once, in a circle of its colour. */
+/**
+ * The code of a traque (1A) in a rounded label of its colour, centred on (x, y), `size`
+ * map pixels high. Also used for the printed map.
+ */
+export function traqueLabel(t, x, y, size, outline) {
+  const grp = svgEl('g', { class: 'traque-badge', transform: 'translate(' + x + ',' + y + ')' });
+  grp.dataset.traque = t.code;
+  const font = size;
+  const w = Math.max(size * 2, font * 0.62 * t.code.length + size);
+  grp.appendChild(svgEl('rect', {
+    x: -w / 2, y: -size, width: w, height: 2 * size, rx: size, class: 'traque-circle', fill: t.color,
+    ...(outline ? { stroke: '#fff', 'stroke-width': outline } : {}),
+  }));
+  const text = svgEl('text', { class: 'traque-text', 'font-size': font, fill: traqueTextColor(t.color) });
+  text.textContent = t.code;
+  grp.appendChild(text);
+  return grp;
+}
+
+/** Each traque of a shown day: one line around it, and its code once, in its colour. */
 export function renderTraques() {
   const g = document.getElementById('traqueG');
   if (!g) return;
   g.innerHTML = '';
-  const groups = traqueGroups(WORLD.fields, state.fieldsData);
+  const groups = shownTraques();
   const rings = svgEl('g', { id: 'traqueRingsG' });
   for (const t of groups) {
     rings.appendChild(traqueRing(t, WORLD.fields.filter((f) => t.fieldIds.includes(f.id))));
   }
   g.appendChild(rings);
   updateTraqueLines();
-  groups.forEach((t) => {
-    const grp = svgEl('g', { class: 'traque-badge', transform: 'translate(' + t.label.x + ',' + t.label.y + ')' });
-    grp.dataset.traque = t.number;
-    grp.appendChild(svgEl('circle', { r: 30, class: 'traque-circle', fill: t.color }));
-    const text = svgEl('text', { class: 'traque-text', 'font-size': '30', fill: traqueTextColor(t.color) });
-    text.textContent = t.number;
-    grp.appendChild(text);
-    g.appendChild(grp);
-  });
+  groups.forEach((t) => g.appendChild(traqueLabel(t, t.label.x, t.label.y, 30)));
 }
 
 const SPECIES_ICONS = { hazen: 'ico-haas', patrijzen: 'ico-patrijs', fazanten: 'ico-fasant' };
@@ -167,7 +185,7 @@ export function renderBadges() {
   g.innerHTML = '';
   const counts = shownCounts();
   if (!counts) return;
-  const traqueLabels = new Set(traqueGroups(WORLD.fields, state.fieldsData).map((t) => t.label.id));
+  const traqueLabels = new Set(shownTraques().map((t) => t.label.id));
   WORLD.fields.forEach((f) => {
     const d = counts[f.id];
     if (!d || !hasCounts(d)) return;
@@ -210,11 +228,15 @@ export function renderPins() {
   });
 }
 
+/** Arrows and dots; those of a traque of a hidden day stay hidden with it (TRQ-05). */
 export function renderDrawings() {
   const g = document.getElementById('drawG');
   if (!g) return;
   g.innerHTML = '';
+  const belongs = drawingTraques(state.drawings, traqueGroups(WORLD.fields, state.fieldsData), WORLD.fields);
   state.drawings.forEach((d) => {
+    const code = belongs.get(d.id);
+    if (code && !isDayShown(traqueDay(code))) return;
     const color = d.color || '#dc2626';
     if (d.type === 'dot') {
       const [{ x, y }] = d.points;

@@ -18,6 +18,8 @@ export const state = {
   counts: [],
   countsLoaded: false,
   countEntries: {},
+  // Days whose traques are hidden on the map (TRQ-05), kept on the device, see traque-days.js.
+  hiddenDays: new Set(),
   // The count on the map (CNT-03, CNT-07): null for none, the default.
   shownCount: null,
   // The open count this phone counts in (CNT-06), kept on the device, see active-count.js.

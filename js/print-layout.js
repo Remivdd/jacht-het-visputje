@@ -1,6 +1,6 @@
-// The layout of the printed page (PRT-01, PRT-02): which part of the map, at which
+// The layout of the printed pages (PRT-01 to PRT-03): which part of the map, at which
 // scale, and how the chosen fields are grouped and labelled. No DOM, so it is unit tested.
-import { traqueOf, traqueColor, polygonArea } from './traques.js';
+import { traqueOf, traqueColor, traqueDay, compareTraques } from './traques.js';
 
 /** CSS pixels per millimetre: printing uses 96 CSS pixels per inch. */
 export const MM = 96 / 25.4;
@@ -17,25 +17,36 @@ export function mapBoxMm(orientation) {
   return { w: page.w - 2 * PAGE_EDGE, h: page.h - 2 * PAGE_EDGE - HEAD_MM - FOOT_MM };
 }
 
+// Room around the chosen fields, in map pixels: at least 60 (about 36 m), more for a large area.
+function withMargin(bounds) {
+  const margin = Math.max(60, 0.08 * Math.max(bounds.w, bounds.h));
+  return { x: bounds.x - margin, y: bounds.y - margin, w: bounds.w + 2 * margin, h: bounds.h + 2 * margin };
+}
+
 /**
- * The part of the map to print around `bounds` (map pixels, { x, y, w, h }): a margin
- * around the chosen fields, widened to the shape of the map on the sheet. Takes the
- * orientation in which the fields come out largest.
- * Returns { orientation, box (mm), crop (map pixels), scale (CSS pixels per map pixel) }.
+ * The part of the map that fills a box of `box` millimetres around `bounds` (map pixels,
+ * { x, y, w, h }), with a margin, centred. Returns { box, crop, scale }, the scale in CSS
+ * pixels per map pixel.
+ */
+export function fitLayout(bounds, box) {
+  const want = withMargin(bounds);
+  const scale = Math.min(box.w * MM / want.w, box.h * MM / want.h);
+  const w = box.w * MM / scale;
+  const h = box.h * MM / scale;
+  return { box, crop: { x: want.x + (want.w - w) / 2, y: want.y + (want.h - h) / 2, w, h }, scale };
+}
+
+/**
+ * The overview: the map on the first sheet around `bounds`, in the orientation in which
+ * the fields come out largest. Returns { orientation, box (mm), crop (map pixels), scale }.
  */
 export function chooseLayout(bounds) {
-  const margin = Math.max(60, 0.08 * Math.max(bounds.w, bounds.h));
-  const want = { x: bounds.x - margin, y: bounds.y - margin, w: bounds.w + 2 * margin, h: bounds.h + 2 * margin };
   let best = null;
   for (const orientation of ['landscape', 'portrait']) {
-    const box = mapBoxMm(orientation);
-    const scale = Math.min(box.w * MM / want.w, box.h * MM / want.h);
-    if (!best || scale > best.scale + 1e-9) best = { orientation, box, scale };
+    const layout = { orientation, ...fitLayout(bounds, mapBoxMm(orientation)) };
+    if (!best || layout.scale > best.scale + 1e-9) best = layout;
   }
-  const w = best.box.w * MM / best.scale;
-  const h = best.box.h * MM / best.scale;
-  const crop = { x: want.x + (want.w - w) / 2, y: want.y + (want.h - h) / 2, w, h };
-  return { orientation: best.orientation, box: best.box, crop, scale: best.scale };
+  return best;
 }
 
 /** Metres per map pixel, from the latitude and longitude box of the map. */
@@ -67,18 +78,12 @@ export function overlaps(a, b) {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
-/** a, b, ..., z, aa, ab, ...: the letter of the field at position i in its traque. */
-export function letter(i) {
-  const one = String.fromCharCode(97 + (i % 26));
-  return i < 26 ? one : letter(Math.floor(i / 26) - 1) + one;
-}
-
 /**
- * The chosen fields per traque, for the list and the labels on the map. Traques by
- * number, fields without a traque last. Within a group the fields go from north to south.
- * A field is labelled with its traque number and a letter (1a, 1b), or only the number
- * when it is the one field of its traque, or only a letter without a traque.
- * Returns [{ number, color, fields: [{ id, label, gewas, territory, notes, area }] }].
+ * The chosen fields per traque, for the pages. Traques day by day and letter by letter,
+ * fields without a traque last. Within a traque the fields go from north to south and are
+ * numbered 1, 2, 3 on its own page.
+ * Returns [{ code, day, color, fields: [{ id, label, notes, cx, cy }] }]; code, day
+ * and color are null for the fields without a traque.
  * @param {Array} fields      WORLD.fields
  * @param {object} fieldsData the documents in `fields`, by id
  * @param {Iterable} chosen   ids of the chosen fields
@@ -89,33 +94,23 @@ export function printGroups(fields, fieldsData, chosen) {
   for (const f of fields) {
     if (!ids.has(f.id)) continue;
     const d = fieldsData[f.id] || {};
-    const n = traqueOf(d);
-    const key = n === null ? 'none' : n;
-    if (!groups.has(key)) groups.set(key, { number: n, color: traqueColor(n), fields: [] });
+    const code = traqueOf(d);
+    const key = code === null ? '' : code;
+    if (!groups.has(key)) groups.set(key, { code, day: code === null ? null : traqueDay(code), color: traqueColor(code), fields: [] });
     groups.get(key).fields.push({
-      id: f.id, gewas: f.gewas || '', territory: f.territory || '', notes: typeof d.notes === 'string' ? d.notes : '',
-      area: polygonArea(f.pts), cx: f.cx, cy: f.cy,
+      id: f.id, notes: typeof d.notes === 'string' ? d.notes : '', cx: f.cx, cy: f.cy,
     });
   }
   const list = [...groups.values()].sort((a, b) => {
-    if (a.number === null) return 1;
-    if (b.number === null) return -1;
-    return a.number - b.number;
+    if (a.code === null) return 1;
+    if (b.code === null) return -1;
+    return compareTraques(a.code, b.code);
   });
   for (const g of list) {
     g.fields.sort((a, b) => a.cy - b.cy || a.cx - b.cx);
-    g.fields.forEach((f, i) => {
-      if (g.number === null) f.label = letter(i);
-      else f.label = g.fields.length === 1 ? String(g.number) : g.number + letter(i);
-    });
+    g.fields.forEach((f, i) => { f.label = String(i + 1); });
   }
   return list;
-}
-
-/** An area in map pixels as hectares with one decimal comma: "2,4 ha". */
-export function hectares(areaPx, metresPerPx) {
-  const ha = areaPx * metresPerPx * metresPerPx / 10000;
-  return ha.toFixed(1).replace('.', ',') + ' ha';
 }
 
 const WEEKDAYS = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];

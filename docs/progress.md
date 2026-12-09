@@ -14,6 +14,7 @@
 | Veiligheidscontrole 8 | klaar | Geen kwetsbaarheden; één kleine aanpassing |
 | 9. Afdrukken naar pdf | klaar, te reviewen | Zie hieronder. Geen nieuwe databaseregels nodig |
 | Veiligheidscontrole 9 | klaar | Geen kwetsbaarheden |
+| 10. Traques per dag | klaar, te reviewen; **regels plakken door Remi** | Zie hieronder. Eerst de regels, dan samenvoegen |
 | 4. Gegevens veilig | niet gestart | Na 7 tot 9, op vraag van Remi |
 | 5. Offline app | niet gestart | |
 | 6. Open punten | niet gestart | |
@@ -217,6 +218,36 @@ Bewust zo gelaten, voor later:
 - Het blad is A4. Liggend of staand kiest de app volgens de vorm van de gekozen velden; de lijstpagina's volgen dezelfde richting.
 - Op de kaart staan alle traques in beeld, maar labels en aantallen alleen op de gekozen velden. Wat errond ligt, is iets bleker.
 - De beschrijving van pinnen staat niet op de afdruk, alleen hun icoon en de legende.
+
+## Mijlpaal 10: traques per dag en een pagina per traque (09/12/2026)
+
+Op vraag van Remi: traques heten nu 1A, 1B, 1C voor dag 1 en 2A, 2B voor dag 2; in de legende vink je een dag aan of uit; de afdruk begint met een overzicht en geeft daarna elke traque een eigen pagina, zonder gewas.
+
+**Wat er veranderde**
+
+- Een traque heeft een code: de dag en een letter (TRQ-01). De letter bepaalt de kleur, A rood, B blauw, C groen, D geel, zodat de traques van één dag verschillen (TRQ-02). Op de kaart staat de code in een ovaal.
+- In de database is `traque` nu tekst zoals `"1A"`. Een geheel getal, zoals vroeger, blijft geldig en betekent een dag zonder letter. Er is dus niets om te zetten. De databaseregels laten de nieuwe codes toe.
+- In de legende staan de traques per dag met een vinkje (TRQ-05). Een dag uitvinken verbergt zijn traques en de pijlen en bolletjes die erbij horen. Dat onthoudt alleen het eigen toestel.
+- Afdrukken (PRT-01, PRT-03): in de balk een knop per dag en per traque. Eerst een overzicht van alle gekozen traques met een legende per dag, daarna één pagina per traque met de kaart van dichtbij en de velden genummerd 1, 2, 3 met hun beschrijving. Geen gewas, oppervlakte of jachtgebied meer.
+- Nieuwe module `js/traque-days.js`; `js/traques.js`, `js/print-layout.js` en `js/print.js` herwerkt.
+
+**Hoe gecontroleerd**
+
+- 64 unit tests (nieuw: codes lezen en controleren, kleur per letter, volgorde, traques per dag, afstand tot een veld, bij welke traque een pijl hoort, de kaart van een traque, nummers per traque).
+- 21 regeltests, met nieuwe gevallen voor de codes: `1A`, `12C` en `99Z` mogen; `1a`, `A1`, `0A`, `1AB`, `100A`, een spatie of een lege tekst niet.
+- De browsertest tegen de nep-database zonder problemen, 35 stappen. Nieuw: een ongeldige code wordt geweigerd, `2b` wordt `2B` en blauw, dag 2 uitvinken verbergt traque 2B en zijn blauwe pijl maar niet traque 1 of de gele pijl, een hele dag kiezen om af te drukken, een overzicht en twee traquepagina's, geen gewas op de afdruk, niets dat van een pagina loopt, en een pdf met één A4 per pagina.
+- Apart nagekeken met vijf traques over twee dagen: zes pagina's, de kaart van elke traque leesbaar, de telling per traque opgeteld.
+
+**Eerst nakijken door een mens**
+
+- Eerst de nieuwe regels plakken, dan samenvoegen. Andersom weigert de database elke code met een letter.
+- Een app die nog de vorige versie heeft, toont velden met een lettercode zonder traque, tot ze herladen is.
+
+**Keuzes** (stopconditie: eenvoudigste veilige optie)
+
+- Vier kleuren, zoals de pijlen. Een vijfde traque op één dag (1E) is opnieuw rood. Meer kleuren kan, maar dan passen de pijlen er niet meer bij.
+- Welke pijl bij welke traque hoort, leidt de app af uit plaats en kleur. Er is niets bijgekomen in de database, en oude pijlen doen gewoon mee.
+- Alle pagina's hebben dezelfde richting (liggend of staand), die van het overzicht; een pdf met wisselende richting drukken niet alle printers goed af.
 
 ## Veiligheidscontrole na mijlpaal 8 (09/12/2026)
 

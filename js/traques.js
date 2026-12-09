@@ -1,39 +1,75 @@
-// Traque numbers and colours (TRQ-01, TRQ-02). Pure: no DOM, no Firebase.
+// Traques (TRQ-01 to TRQ-05). Pure: no DOM, no Firebase.
+// A traque has a code: the day it is hunted and a letter for the traque on that day,
+// 1A, 1B, 2A ... In the database `traque` holds "1A" as text, or a whole number for a
+// day without a letter (the numbers from before the letters keep working).
 import { DRAW_COLORS } from './config.js';
 
 export const TRAQUE_MAX = 99;
+const CODE = /^([1-9][0-9]?)([A-Z]?)$/;
 
-/** A traque number is a whole number from 1 to 99. */
+/** A day without a letter, as stored before the letters: a whole number from 1 to 99. */
 export function isTraqueNumber(value) {
   return Number.isInteger(value) && value >= 1 && value <= TRAQUE_MAX;
 }
 
-/** The traque number stored on a field document, or null when it has none. */
+/** The parts of a stored traque or a code: { code, day, letter }, or null. */
+export function parseTraque(value) {
+  if (isTraqueNumber(value)) return { code: String(value), day: value, letter: '' };
+  if (typeof value !== 'string') return null;
+  const m = CODE.exec(value);
+  return m ? { code: value, day: Number(m[1]), letter: m[2] } : null;
+}
+
+/** The traque code on a field document ("1A", or "1" for a day without a letter), or null. */
 export function traqueOf(fieldData) {
-  const n = fieldData ? fieldData.traque : null;
-  return isTraqueNumber(n) ? n : null;
+  const value = fieldData ? fieldData.traque : null;
+  // As stored: a day alone is a whole number, a day with a letter is text.
+  if (typeof value === 'string' && !/[A-Z]$/.test(value)) return null;
+  const t = parseTraque(value);
+  return t ? t.code : null;
 }
 
-/** 1 red, 2 blue, 3 green, 4 yellow, 5 red again: traques that follow each other differ. */
-export function traqueColor(n) {
-  return isTraqueNumber(n) ? DRAW_COLORS[(n - 1) % DRAW_COLORS.length] : null;
+/** The day of a traque code, or null. */
+export function traqueDay(code) {
+  const t = parseTraque(code);
+  return t ? t.day : null;
 }
 
-/** Dark text on yellow, white on the other colours, so the number stays readable. */
+/**
+ * The colour of a traque. Traques of one day differ: A red, B blue, C green, D yellow,
+ * E red again. A day without a letter keeps the colour it had: 1 red, 2 blue, and so on.
+ * These are the drawing colours, so arrows match their traque (TRQ-03).
+ */
+export function traqueColor(code) {
+  const t = parseTraque(code);
+  if (!t) return null;
+  const i = t.letter ? t.letter.charCodeAt(0) - 65 : t.day - 1;
+  return DRAW_COLORS[i % DRAW_COLORS.length];
+}
+
+/** Dark text on yellow, white on the other colours, so the code stays readable. */
 export function traqueTextColor(color) {
   return color === '#eab308' ? '#1c1917' : '#ffffff';
 }
 
+/** Day by day, and within a day by letter; a day without a letter first. */
+export function compareTraques(a, b) {
+  const x = parseTraque(a);
+  const y = parseTraque(b);
+  return x.day - y.day || (x.letter < y.letter ? -1 : x.letter > y.letter ? 1 : 0);
+}
+
 /**
- * What someone typed in the traque box: a number, null for an empty box (no traque),
- * or undefined when it is not a whole number from 1 to 99.
+ * What someone typed in the traque box, as it is stored: "1A" for a day and a letter, a
+ * whole number for a day alone, null for an empty box (no traque), or undefined when it
+ * is no day from 1 to 99 with at most one letter. Small letters and spaces are fine.
  */
 export function parseTraqueInput(text) {
-  const t = String(text ?? '').trim();
+  const t = String(text ?? '').replace(/\s+/g, '').toUpperCase();
   if (t === '') return null;
-  if (!/^\d{1,2}$/.test(t)) return undefined;
-  const n = Number(t);
-  return isTraqueNumber(n) ? n : undefined;
+  const m = CODE.exec(t);
+  if (!m) return undefined;
+  return m[2] ? t : Number(m[1]);
 }
 
 /** The corners of a polygon given as "x,y x,y ...": [[x, y], ...]. */
@@ -82,18 +118,22 @@ export function boundsOf(fields, margin = 0) {
 }
 
 /**
- * The traques, sorted by number: { number, color, fieldIds, label: { id, x, y } }.
- * The number is shown once, on the largest field of the traque.
+ * The traques, day by day and letter by letter:
+ * { code, day, letter, color, fieldIds, label: { id, x, y } }.
+ * The code is shown once, on the largest field of the traque.
  * @param {Array} fields     WORLD.fields
  * @param {object} fieldsData  the documents in `fields`, by id
  */
 export function traqueGroups(fields, fieldsData) {
   const groups = new Map();
   for (const f of fields) {
-    const n = traqueOf(fieldsData[f.id]);
-    if (n === null) continue;
-    if (!groups.has(n)) groups.set(n, { number: n, color: traqueColor(n), fieldIds: [], label: null, area: -1 });
-    const g = groups.get(n);
+    const code = traqueOf(fieldsData[f.id]);
+    if (code === null) continue;
+    if (!groups.has(code)) {
+      const { day, letter } = parseTraque(code);
+      groups.set(code, { code, day, letter, color: traqueColor(code), fieldIds: [], label: null, area: -1 });
+    }
+    const g = groups.get(code);
     g.fieldIds.push(f.id);
     const area = polygonArea(f.pts);
     if (area > g.area) {
@@ -102,6 +142,78 @@ export function traqueGroups(fields, fieldsData) {
     }
   }
   return [...groups.values()]
-    .sort((a, b) => a.number - b.number)
-    .map(({ number, color, fieldIds, label }) => ({ number, color, fieldIds, label }));
+    .sort((a, b) => compareTraques(a.code, b.code))
+    .map(({ code, day, letter, color, fieldIds, label }) => ({ code, day, letter, color, fieldIds, label }));
+}
+
+/** The days that have traques, in order: [{ day, traques: [group, ...] }]. */
+export function traqueDays(groups) {
+  const days = new Map();
+  for (const g of groups) {
+    if (!days.has(g.day)) days.set(g.day, { day: g.day, traques: [] });
+    days.get(g.day).traques.push(g);
+  }
+  return [...days.values()].sort((a, b) => a.day - b.day);
+}
+
+/** Whether a point lies inside a polygon [[x, y], ...]. */
+export function pointInPolygon(x, y, p) {
+  let inside = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, yi] = p[i];
+    const [xj, yj] = p[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Distance from a point to a polygon [[x, y], ...]: 0 inside, else to the nearest edge. */
+export function distanceToPolygon(x, y, p) {
+  if (pointInPolygon(x, y, p)) return 0;
+  let best = Infinity;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [x1, y1] = p[j];
+    const [x2, y2] = p[i];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / len)) : 0;
+    best = Math.min(best, Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy)));
+  }
+  return best;
+}
+
+// An arrow or dot belongs to a traque in its colour that lies at most this far away, in
+// map pixels (about 150 m): arrows often start outside the fields, posts lie along them.
+export const DRAWING_REACH = 250;
+
+/**
+ * Which traque each arrow and dot belongs to (TRQ-05): the nearest traque in the same
+ * colour, within DRAWING_REACH. Drawings in another colour, or far from any traque of
+ * their colour, belong to none and always stay visible.
+ * Returns a Map from drawing id to traque code.
+ */
+export function drawingTraques(drawings, groups, fields) {
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  const shapes = groups.map((g) => ({ code: g.code, color: g.color, polygons: g.fieldIds.map((id) => pointsOf(byId.get(id).pts)) }));
+  const result = new Map();
+  for (const d of drawings) {
+    const pts = d.points || [];
+    const probe = d.type === 'arrow' && pts.length === 2
+      ? [pts[0], { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 }, pts[1]]
+      : pts;
+    let best = null;
+    let bestDistance = DRAWING_REACH;
+    for (const s of shapes) {
+      if (s.color !== String(d.color || DRAW_COLORS[0]).toLowerCase()) continue;
+      for (const poly of s.polygons) {
+        for (const p of probe) {
+          const dist = distanceToPolygon(p.x, p.y, poly);
+          if (dist <= bestDistance) { bestDistance = dist; best = s.code; }
+        }
+      }
+    }
+    if (best !== null) result.set(d.id, best);
+  }
+  return result;
 }

@@ -29,10 +29,11 @@ De app is een gewone webpagina die je op het beginscherm van je gsm zet (PWA). E
 | `js/map-render.js`, `js/map-view.js` | Kaart tekenen; verschuiven en zoomen |
 | `js/tap.js` | Wat een tik doet, per modus |
 | `js/sheet.js` | Veldpaneel: traquenummer, beschrijving en telling |
-| `js/traques.js` | Traquenummers en hun kleur (rekenwerk met tests) |
+| `js/traques.js` | Traquecodes (1A, 1B, 2A), hun kleur en dag, en bij welke traque een pijl hoort (rekenwerk met tests) |
+| `js/traque-days.js` | In de legende de traques per dag tonen of verbergen, onthouden op het toestel |
 | `js/counts.js`, `js/counts-panel.js` | Tellingen per datum: totalen, volgorde en datums (met tests); het overzicht, starten, verder tellen en afsluiten |
 | `js/active-count.js` | De telling waarin dit toestel telt, bewaard op het toestel |
-| `js/print-layout.js`, `js/print.js` | Afdrukken: uitsnede, schaal en labels (rekenwerk met tests); velden kiezen, de pagina's en het afdrukvenster |
+| `js/print-layout.js`, `js/print.js` | Afdrukken: uitsnede, schaal en nummers (rekenwerk met tests); dagen, traques of velden kiezen, het overzicht en een pagina per traque, het afdrukvenster |
 | `js/pins.js`, `js/drawings.js`, `js/popover.js` | Pinnen, tekeningen, vijvernotities |
 | `js/account.js` | Aanmelden, afmelden en de rol van de aangemelde jager |
 | `js/roles.js`, `js/permissions.js` | Wat elke rol mag (rekenwerk met tests, en de toepassing in de app) |

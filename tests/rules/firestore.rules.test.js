@@ -196,9 +196,11 @@ test('TRQ_01_rules_BewerkerGivesAFieldATraqueNumberOrRemovesIt', async () => {
   const set = (traque) => setDoc(doc(db, 'fields', 'v11'), { traque, ...stamp('bewerkerUid') }, { merge: true });
   await assertSucceeds(set(1));
   await assertSucceeds(set(99));
+  // A day and a letter (TRQ-01): 1A, 12C, 99Z.
+  for (const code of ['1A', '12C', '99Z']) await assertSucceeds(set(code));
   await assertSucceeds(set(null));
   await assertSucceeds(setDoc(doc(db, 'fields', 'v12'), { traque: 3, ...stamp('bewerkerUid') }, { merge: true }));
-  for (const wrong of [0, 100, -1, 2.5, '3', true, [1], { n: 1 }]) await assertFails(set(wrong));
+  for (const wrong of [0, 100, -1, 2.5, '3', '1a', 'A1', '0A', '1AB', '100A', ' 1A', '1-A', '', true, [1], { n: 1 }]) await assertFails(set(wrong));
   const after = (await getDoc(doc(db, 'fields', 'v11'))).data();
   if (after.traque !== null || after.hazen !== 2) throw new Error('unexpected field ' + JSON.stringify(after));
 });
