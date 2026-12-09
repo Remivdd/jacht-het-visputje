@@ -1,8 +1,8 @@
 // Fixed settings that are not map geometry. Map geometry lives in data/world.json.
 
 export const TERRITORY_NAMES = {
-  '10200072': 'In Flanders Fields – Geluwe',
-  '10200073': 'In Flanders Fields – Wervik',
+  '10200072': 'In Flanders Fields Geluwe',
+  '10200073': 'In Flanders Fields Wervik',
   '11600025': 'De Harelbeek- en Heulebeekvallei',
 };
 
