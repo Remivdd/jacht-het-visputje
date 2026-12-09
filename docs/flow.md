@@ -11,11 +11,12 @@ De kaart staat altijd in precies één modus. Een tik op de kaart doet iets ande
 | `draw-dot` | Plaatst een bolletje in de gekozen kleur, blijft in `draw-dot` | Klaar, tekenknop, Pijl kiezen |
 | `draw-arrow` (geen begin) | Zet het beginpunt | Klaar, tekenknop, Bolletje kiezen |
 | `draw-arrow` (begin gezet) | Zet het eindpunt en bewaart de pijl, wacht op een nieuw begin | Klaar, tekenknop, Bolletje kiezen (begin vervalt) |
+| `print-select` | Neemt een veld op in de afdruk of laat het weg; pinnen, tekeningen en vijvers doen niets | Annuleren, of Voorbeeld en dan de pagina's |
 
 Regels:
 
 - `pin-new`, `draw-dot` en `draw-arrow` vragen bewerkrecht (CNT-02, PIN-02, DRW-03). Zonder bewerkrecht blijft de kaart in `view`.
-- Verliest de gebruiker bewerkrecht (afmelden of rol gewijzigd), dan gaat de kaart terug naar `view` en vervalt een half getekende pijl.
+- Verliest de gebruiker bewerkrecht (afmelden of rol gewijzigd), dan gaat de kaart terug naar `view` en vervalt een half getekende pijl. Kiezen wat je afdrukt (`print-select`) vraagt geen bewerkrecht en loopt gewoon door.
 - Verschuiven en zoomen werken in elke modus. Een beweging van meer dan 12 pixels telt niet als tik.
 
 ## 2. Gebruikersflows
@@ -74,6 +75,16 @@ Overzicht (CNT-07): open tellingen eerst, dan op datum (nieuwste eerst), de oude
 2. Met bewerkrecht: vul een nummer van 1 tot 99 in, of maak het vak leeg. Het wordt meteen bewaard.
 3. Op de kaart loopt één lijn in de kleur van de traque rond alle velden met dat nummer, ongeveer 6 m buiten de perceelsgrenzen; de grenzen tussen die velden zijn dun en zacht. Het nummer staat één keer in een rondje.
 4. "Tekenen" vanuit dat veldpaneel kiest de kleur van de traque.
+
+### 2.2c Afdrukken (sinds mijlpaal 9)
+
+1. Tik op "Afdrukken" onderaan de kaart. De kaart gaat in `print-select`; de andere knoppen verdwijnen en onderaan staat een balk.
+2. Tik velden aan om ze op te nemen, nog eens om ze weg te laten. Een knop per traque neemt in één keer alle velden van die traque op, of laat ze allemaal weg als ze al gekozen waren. De kaart schuift dan naar de gekozen velden, boven de balk.
+3. "Voorbeeld" toont de pagina's zoals ze op papier komen. Bovenaan: titel (standaard "Jachtdag"), datum (standaard vandaag) en een telling om mee te drukken (standaard de telling die op de kaart staat, of geen). Elke wijziging werkt de pagina's meteen bij.
+4. Pagina 1: de luchtfoto rond de gekozen velden, liggend of staand naargelang de vorm, met wat errond ligt iets bleker. Daarop de lijn rond elke traque, de traquenummers, per gekozen veld een label (1a, 1b, of alleen het nummer als de traque één veld heeft, of a, b zonder traque), pijlen, bolletjes, pinnen en straatnamen, en met een telling de aantallen per veld. Onderaan een legende, een schaalbalk en het noorden.
+5. Daarna de velden per traque: label, gewas, oppervlakte, jachtgebied en beschrijving, met een telling ook de aantallen. Past het niet op één pagina, dan loopt de lijst door op de volgende, met de naam van de traque opnieuw erboven.
+6. "Afdrukken of pdf" wacht tot de luchtfoto's geladen zijn en opent het afdrukvenster van de browser. Daar kies je een printer of "Opslaan als PDF". De pdf heet zoals de titel met de datum.
+7. "Terug" gaat terug naar de kaart met dezelfde keuze; "Annuleren" wist de keuze.
 
 ### 2.3 Pin plaatsen
 

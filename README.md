@@ -32,6 +32,7 @@ De app is een gewone webpagina die je op het beginscherm van je gsm zet (PWA). E
 | `js/traques.js` | Traquenummers en hun kleur (rekenwerk met tests) |
 | `js/counts.js`, `js/counts-panel.js` | Tellingen per datum: totalen, volgorde en datums (met tests); het overzicht, starten, verder tellen en afsluiten |
 | `js/active-count.js` | De telling waarin dit toestel telt, bewaard op het toestel |
+| `js/print-layout.js`, `js/print.js` | Afdrukken: uitsnede, schaal en labels (rekenwerk met tests); velden kiezen, de pagina's en het afdrukvenster |
 | `js/pins.js`, `js/drawings.js`, `js/popover.js` | Pinnen, tekeningen, vijvernotities |
 | `js/account.js` | Aanmelden, afmelden en de rol van de aangemelde jager |
 | `js/roles.js`, `js/permissions.js` | Wat elke rol mag (rekenwerk met tests, en de toepassing in de app) |

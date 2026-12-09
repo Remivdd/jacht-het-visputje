@@ -6,6 +6,7 @@ import { onFieldTap, closeSheet } from './sheet.js';
 import { showPinPopover, showNewPinPopover } from './pins.js';
 import { hidePopover, showDrawingPopover, showWaterPopover } from './popover.js';
 import { addDrawing, startArrowPoint, finishArrow } from './drawings.js';
+import { togglePrintField } from './print.js';
 
 // The tapped element is found with elementFromPoint instead of click listeners on the
 // shapes: setPointerCapture on the viewport makes some browsers retarget the click to
@@ -13,6 +14,13 @@ import { addDrawing, startArrowPoint, finishArrow } from './drawings.js';
 export function handleTap(clientX, clientY) {
   hidePopover();
   const el = document.elementFromPoint(clientX, clientY);
+
+  // Choosing what to print (PRT-01): a tap takes a field in or out, nothing else.
+  if (state.mode === 'print-select') {
+    const fieldEl = el && el.closest && el.closest('.field-shape');
+    if (fieldEl) togglePrintField(fieldEl.dataset.id);
+    return;
+  }
 
   if (state.mode === 'view') {
     const hit = (selector) => el && el.closest && el.closest(selector);

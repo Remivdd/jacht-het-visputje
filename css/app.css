@@ -651,3 +651,137 @@ body:not(.is-admin) .admin-only{display:none}
   .fab{width:58px;height:58px}
   #sheet{padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
 }
+
+/* ---------- printing (PRT-01, PRT-02) ---------- */
+/* choosing the fields on the map */
+.field-shape.print-pick{
+  fill:rgba(255,255,255,.32);
+  stroke:#fff;
+  stroke-opacity:1;
+  stroke-width:2.6;
+}
+body.print-select .fab-col,
+body.print-select .map-buttons,
+body.print-select #countsPanel,
+body.print-select #infoPanel,
+body.print-select #accountPanel{display:none}
+.print-bar{
+  position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:21;
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);
+  border-radius:14px;padding:12px 14px;width:min(94vw,460px);color:var(--ink);
+}
+.print-bar[hidden]{display:none}
+.print-bar-title{font-family:var(--font-display);font-size:17px;font-weight:700;text-transform:uppercase;color:var(--accent-strong)}
+.print-bar .panel-hint[hidden]{display:none}
+.print-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.print-chips:empty{display:none}
+.print-chip{
+  border:2px solid var(--chip);background:var(--surface);color:var(--ink);
+  border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;
+}
+.print-chip[aria-pressed="true"]{background:var(--chip);color:var(--chip-ink)}
+.small-btn:disabled{opacity:.45;cursor:default}
+
+/* the pages, on screen: white sheets on a grey table, scaled to the screen */
+#printView{
+  position:fixed;inset:0;z-index:70;background:#55594c;overflow:auto;
+  -webkit-overflow-scrolling:touch;
+}
+#printView[hidden]{display:none}
+.print-tools{
+  background:var(--surface);border-bottom:1px solid var(--line);
+  padding:10px 12px;color:var(--ink);
+}
+.print-tools .panel-hint{margin:8px 0 0}
+.print-tools-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;justify-content:space-between}
+.print-options{margin-top:8px;justify-content:flex-start}
+.print-option{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:600;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.03em;flex:1 1 130px;min-width:0}
+.print-option .text-input{text-transform:none;letter-spacing:0;font-weight:400}
+#printGo{padding:9px 16px}
+#printPages{padding:12px}
+
+.print-sheet{
+  position:relative;
+  background:#fff;color:#1c1f17;
+  padding:10mm;margin:0 auto 12px;
+  display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 2px 14px rgba(0,0,0,.35);
+  font-family:var(--font-body);
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+}
+/* a hair less than A4, so the browser never starts an empty extra page */
+.print-sheet.landscape{width:297mm;height:209.5mm}
+.print-sheet.portrait{width:210mm;height:296.5mm}
+.print-head{
+  flex:0 0 16mm;display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;
+  border-bottom:.5mm solid #2a4230;padding-bottom:2mm;margin-bottom:0;
+}
+.print-title{font-family:var(--font-display);font-size:21pt;font-weight:700;text-transform:uppercase;color:#2a4230;line-height:1}
+.print-sub{font-size:8.5pt;color:#555a4b;margin-top:1.5mm}
+.print-date{font-size:12pt;font-weight:600;white-space:nowrap;text-align:right;color:#1c1f17}
+.print-mapbox{flex:0 0 auto;line-height:0}
+.print-map{display:block}
+.print-number-text,.print-label-text,.print-badge-text{
+  font-family:var(--font-mono);font-weight:700;text-anchor:middle;dominant-baseline:central;
+}
+.print-label-text{fill:#1c1f17}
+.print-badge-text{fill:#fff;font-weight:600}
+.print-street{
+  fill:#2a2d22;font-family:var(--font-mono);font-weight:600;text-anchor:middle;dominant-baseline:central;
+  paint-order:stroke;stroke:#f0eee1;stroke-linejoin:round;
+}
+.print-foot{
+  flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1.5mm 5mm;
+  border-top:.3mm solid #b9b6a3;padding-top:1.5mm;font-size:8.5pt;min-height:0;
+}
+.print-legend{display:flex;flex-wrap:wrap;align-items:center;gap:1.5mm 4mm;flex:1 1 auto}
+.print-legend-item{display:inline-flex;align-items:center;gap:1.5mm;white-space:nowrap}
+.print-dot{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:5mm;height:5mm;border-radius:50%;font-family:var(--font-mono);font-size:8pt;font-weight:700;
+}
+.print-icon{width:4.2mm;height:4.2mm;border-radius:50%;padding:.5mm;fill:#fff;flex:0 0 auto}
+.print-totals{display:inline-flex;gap:3mm;font-family:var(--font-mono);font-weight:600}
+.print-total{display:inline-flex;align-items:center;gap:1mm}
+.print-foot-right{display:flex;align-items:center;gap:5mm}
+.print-scale{display:flex;flex-direction:column;align-items:flex-start;gap:.8mm;font-family:var(--font-mono);font-size:7.5pt}
+.print-scale-bar{height:1.6mm;border:.35mm solid #1c1f17;border-top:none;background:linear-gradient(90deg,#1c1f17 50%,#fff 50%)}
+.print-north{display:flex;flex-direction:column;align-items:center;font-family:var(--font-mono);font-weight:700;font-size:8pt;line-height:1}
+.print-north svg{width:4mm;height:5mm;fill:#1c1f17}
+.print-made{width:100%;font-size:7pt;color:#7a7e6c}
+
+.print-list-body{flex:1 1 auto;min-height:0;overflow:hidden}
+.print-group h2{
+  display:flex;align-items:center;flex-wrap:wrap;gap:1.5mm 2.5mm;margin:4mm 0 1.5mm;
+  font-size:12pt;font-family:var(--font-body);color:#1c1f17;
+}
+.print-group-meta{font-size:9pt;font-weight:400;color:#555a4b}
+.print-group table{width:100%;border-collapse:collapse;font-size:9pt}
+.print-group th{
+  text-align:left;font-size:7.5pt;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#555a4b;
+  border-bottom:.3mm solid #8d8a78;padding:1mm 1.6mm;
+}
+.print-group td{border-bottom:.2mm solid #d7d3bd;padding:1.3mm 1.6mm;vertical-align:top}
+.print-group td.print-label{font-family:var(--font-mono);font-weight:700;white-space:nowrap;width:12mm}
+.print-group td.print-area{white-space:nowrap;width:16mm}
+.print-group td.print-notes{width:45%;white-space:pre-wrap;overflow-wrap:anywhere}
+.print-group .print-num{text-align:right;width:11mm;font-family:var(--font-mono)}
+
+@media (max-width:480px){
+  .pill-btn{padding:8px 12px;font-size:13px}
+  .print-bar{bottom:10px;padding:10px 12px}
+}
+
+/* On paper: only the pages, at their real size. Only while the pages are open, so
+   printing the app some other way still prints the map as before. */
+@media print{
+  body.print-open{display:block;height:auto;overflow:visible;background:#fff}
+  body.print-open > header,
+  body.print-open > main,
+  body.print-open > #authScreen{display:none !important}
+  body.print-open #printView{position:static;overflow:visible;background:none}
+  body.print-open .print-tools{display:none}
+  body.print-open #printPages{zoom:1 !important;padding:0}
+  body.print-open .print-sheet{margin:0;box-shadow:none;break-after:page}
+  body.print-open .print-sheet:last-child{break-after:auto}
+}

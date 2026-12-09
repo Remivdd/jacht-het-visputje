@@ -24,13 +24,15 @@ import { initSyncChip, updateSyncStatus } from './sync-chip.js';
 import { initCountsPanel, renderCountsList } from './counts-panel.js';
 import { groupEntries } from './counts.js';
 import { loadActiveCount, dropClosedActiveCount } from './active-count.js';
+import { initPrint, refreshPrintBar } from './print.js';
 
 let syncing = false;
 
 /** Leaves drawing or placing a pin, for example when edit rights are taken away. */
 function leaveEditing() {
   cancelArrowPoint();
-  setMode('view');
+  // Choosing what to print needs no edit rights: that goes on.
+  if (state.mode !== 'print-select') setMode('view');
   closeDrawToolbar();
   hidePopover();
 }
@@ -56,6 +58,7 @@ function startSync() {
       renderTraques();
       renderBadges();
       renderCountsList();
+      refreshPrintBar();
       if (state.selectedFieldId) fillSheetFromData(state.selectedFieldId);
     },
     onPins(list) {
@@ -133,6 +136,7 @@ async function boot() {
     $('#legendTraques').append(dot);
   });
   initGeo();
+  initPrint();
 
   buildTerritoryTabs();
   wireSheetIcons();

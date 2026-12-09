@@ -17,7 +17,8 @@ function shownCounts() {
   return state.countEntries[state.shownCount] || {};
 }
 
-function imageLayer(tiles) {
+/** A group with one <image> per tile; also used for the printed map. */
+export function imageLayer(tiles) {
   const g = svgEl('g');
   tiles.forEach((tile) => {
     if (!tile.url) return;
@@ -106,11 +107,11 @@ export function refreshFieldOutlines() {
  * (TRQ-02): the fields widened by the gap plus the line, with the fields widened by the
  * gap cut out by a mask. Fields close together merge into one outline.
  */
-function traqueRing(t, fields) {
+export function traqueRing(t, fields, maskPrefix = 'traqueMask') {
   const ring = svgEl('g', { class: 'traque-ring' });
   ring.dataset.traque = t.number;
   const box = boundsOf(fields, 600);
-  const maskId = 'traqueMask' + t.number;
+  const maskId = maskPrefix + t.number;
   const mask = svgEl('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: box.x, y: box.y, width: box.w, height: box.h });
   mask.appendChild(svgEl('rect', { x: box.x, y: box.y, width: box.w, height: box.h, fill: '#fff' }));
   const inner = svgEl('g', { fill: '#000', stroke: '#000', 'stroke-width': 2 * TRAQUE_GAP, 'stroke-linejoin': 'round' });

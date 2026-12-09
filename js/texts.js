@@ -152,6 +152,27 @@ export const TEXT = {
     ? 'Back-up mislukt: geen toegang. Alleen een beheerder kan een back-up maken.'
     : 'Back-up mislukt. Probeer het opnieuw.'),
 
+  // Printing (PRT-01, PRT-02).
+  printPickHint: 'Tik de velden aan die je wilt afdrukken, of kies een hele traque.',
+  printPicked: (n) => (n === 1 ? '1 veld gekozen.' : n + ' velden gekozen.') + ' Tik een veld nog eens aan om het weg te laten.',
+  printNoTraques: 'Er zijn nog geen traques. Tik de velden aan.',
+  printTraqueChip: (n) => 'Traque ' + n,
+  printDefaultTitle: 'Jachtdag',
+  printNoCount: 'Geen telling',
+  printLoading: 'Kaart laden...',
+  printGo: 'Afdrukken of pdf',
+  printFieldCount: (n) => (n === 1 ? '1 veld' : n + ' velden'),
+  printTraqueCount: (n) => (n === 1 ? '1 traque' : n + ' traques'),
+  printTraque: (n) => 'Traque ' + n,
+  printNoTraque: 'Zonder traque',
+  printContinued: ' (vervolg)',
+  printListTitle: 'Velden per traque',
+  printColumns: ['Veld', 'Gewas', 'Opp.', 'Jachtgebied', 'Beschrijving'],
+  printSpeciesShort: { hazen: 'Haas', patrijzen: 'Patr.', fazanten: 'Faz.' },
+  printNorth: 'N',
+  printMadeOn: (date) => 'Jacht Het Visputje, afgedrukt op ' + date,
+  printCountLine: (name) => 'Telling: ' + name,
+
   geoSearching: 'Bezig met zoeken naar je locatie...',
   geoUnsupported: 'Geolocatie wordt niet ondersteund door deze browser.',
   geoDenied: 'Locatietoegang geweigerd. Zet dit aan in je browser- of telefooninstellingen.',

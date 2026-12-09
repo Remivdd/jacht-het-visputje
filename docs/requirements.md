@@ -40,8 +40,8 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 
 ## Afdrukken (PRT)
 
-- **PRT-01** Met "Afdrukken" kies je velden, of in één keer een hele traque, en maakt de app een pagina om af te drukken of als pdf te bewaren. **(nieuw)**
-- **PRT-02** Op de pagina: de luchtfoto uitgesneden rond de gekozen velden, de traquenummers en -kleuren, pijlen, bolletjes en pinnen, de datum, en per traque de velden met gewas en beschrijving. Tellingen kun je mee afdrukken of weglaten. **(nieuw)**
+- **PRT-01** Met "Afdrukken" kies je velden, of in één keer een hele traque, en maakt de app een pagina om af te drukken of als pdf te bewaren. **(nieuw)** *Gedaan in mijlpaal 9. Iedereen kan afdrukken, ook een lid.*
+- **PRT-02** Op de pagina: de luchtfoto uitgesneden rond de gekozen velden, de traquenummers en -kleuren, pijlen, bolletjes en pinnen, de datum, en per traque de velden met gewas en beschrijving. Tellingen kun je mee afdrukken of weglaten. **(nieuw)** *Gedaan in mijlpaal 9. Pagina 1 is de kaart met een eigen titel, de datum met weekdag, een legende, een schaalbalk en het noorden. Daarna volgen de velden per traque, met oppervlakte, over zoveel pagina's als nodig.*
 
 ## Pinnen (PIN)
 
