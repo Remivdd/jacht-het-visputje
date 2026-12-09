@@ -151,6 +151,7 @@ Bewust zo gelaten, voor later:
 **Aangepast na de eerste test van Remi (09/12/2026)**
 
 - Geen vulling meer. Eén lijn rond de hele traque, ongeveer 6 m buiten de perceelsgrenzen en op elke zoom even dik. Velden die tegen elkaar liggen, krijgen samen één lijn; de grenzen ertussen zijn dun en zacht. Getekend als de velden verbreed met een SVG-lijn, met een masker dat het binnenste wegsnijdt, zonder extra bibliotheek.
+- Daarna op vraag van Remi fijner en subtieler: de lijn is 2 px in plaats van 3 en iets doorzichtig, en de grenzen tussen de velden zijn nog zachter.
 
 **Keuzes** (stopconditie: eenvoudigste veilige optie)
 

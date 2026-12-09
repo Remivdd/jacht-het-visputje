@@ -57,7 +57,7 @@ export function polygonArea(pts) {
 // pixels, about 6 m: one map pixel is about 0.6 m) and is TRAQUE_LINE screen pixels
 // thick at any zoom.
 export const TRAQUE_GAP = 10;
-export const TRAQUE_LINE = 3;
+export const TRAQUE_LINE = 2;
 
 /**
  * The line is drawn as the fields widened by GAP plus the line, minus the fields widened

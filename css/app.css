@@ -179,10 +179,11 @@ main{
    around the whole traque, a little outside the fields, is .traque-ring (TRQ-02). */
 .field-shape.in-traque{
   stroke:var(--traque);
-  stroke-opacity:.5;
-  stroke-width:1.2;
+  stroke-opacity:.4;
+  stroke-width:1;
 }
 .traque-ring{pointer-events:none}
+.traque-ring-line{opacity:.8}
 .traque-circle{
   stroke:#fff;
   stroke-width:3;

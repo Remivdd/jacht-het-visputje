@@ -34,7 +34,7 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 ## Traques (TRQ)
 
 - **TRQ-01** Een bewerker geeft een veld in het veldpaneel een traquenummer van 1 tot 99, of haalt het weg. Velden met hetzelfde nummer vormen samen één traque. Het nummer geeft de volgorde waarin bejaagd wordt. **(nieuw)**
-- **TRQ-02** Elke traque krijgt een van de vier tekenkleuren, volgens het nummer: 1 rood, 2 blauw, 3 groen, 4 geel, 5 opnieuw rood, enzovoort. Op de kaart staat het nummer één keer in een rondje van die kleur. **(nieuw)** *Gewijzigd (09/12/2026, op vraag van Remi): geen vulling meer. Eén lijn in de kleur van de traque loopt rond de hele traque, ongeveer 6 m buiten de perceelsgrenzen. De grenzen tussen de velden binnen de traque zijn dun en zacht.*
+- **TRQ-02** Elke traque krijgt een van de vier tekenkleuren, volgens het nummer: 1 rood, 2 blauw, 3 groen, 4 geel, 5 opnieuw rood, enzovoort. Op de kaart staat het nummer één keer in een rondje van die kleur. **(nieuw)** *Gewijzigd (09/12/2026, op vraag van Remi): geen vulling meer. Eén fijne lijn in de kleur van de traque loopt rond de hele traque, ongeveer 6 m buiten de perceelsgrenzen. De grenzen tussen de velden binnen de traque zijn dun en zacht.*
 - **TRQ-03** Tekenen vanuit het veldpaneel van een veld met een traque kiest meteen de kleur van die traque, zodat de pijlen bij de traque passen. **(nieuw)**
 - **TRQ-04** Iedereen ziet de traques. Nummers geven of weghalen vraagt bewerkrecht. **(nieuw)**
 
