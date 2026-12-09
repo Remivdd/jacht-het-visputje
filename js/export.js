@@ -2,7 +2,7 @@
 // backup button in the app and scripts/export-data.mjs make the same file.
 
 /** Everything the app stores. Only a beheerder may read members. */
-export const EXPORT_COLLECTIONS = ['fields', 'pins', 'drawings', 'water', 'members'];
+export const EXPORT_COLLECTIONS = ['fields', 'pins', 'drawings', 'water', 'counts', 'countEntries', 'members'];
 
 /**
  * @param {object} collections  { name: { id: data } }

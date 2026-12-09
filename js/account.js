@@ -7,6 +7,7 @@ import {
   auth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
 } from './firebase.js';
 import { watchMember, clearLocalCopy } from './store.js';
+import { setActiveCount } from './active-count.js';
 import { initBackup, resetBackup } from './backup.js';
 
 const input = { authReady: false, user: null, member: undefined, memberError: null };
@@ -45,6 +46,8 @@ async function leave() {
   } catch (e) {
     console.warn(e);
   }
+  // The next person on this phone does not count on in this count.
+  setActiveCount(null);
   try {
     await clearLocalCopy();
   } catch (e) {

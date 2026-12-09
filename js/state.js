@@ -13,8 +13,15 @@ export const state = {
   pins: [],
   drawings: [],
   waterNotes: {},
+  // Counts with a date (CNT-05): [{ id, name, date, status, ... }], and what was counted
+  // in them as { countId: { fieldId: { hazen, patrijzen, fazanten } } }.
+  counts: [],
+  countsLoaded: false,
+  countEntries: {},
   // The count on the map (CNT-03, CNT-07): null for none, the default.
   shownCount: null,
+  // The open count this phone counts in (CNT-06), kept on the device, see active-count.js.
+  activeCountId: null,
   // Local only
   lastGeo: null,
   // Role of the signed-in member (members/{uid}): lid | bewerker | beheerder

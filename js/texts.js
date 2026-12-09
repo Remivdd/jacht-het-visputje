@@ -61,12 +61,38 @@ export const TEXT = {
   traqueInvalid: 'Kies een traquenummer van 1 tot 99, of maak het vak leeg.',
   traqueSaved: (n) => (n === null ? 'Veld zit in geen traque meer' : 'Veld zit in traque ' + n),
 
-  // Overview of the counts (CNT-07).
-  legacyCountName: 'Huidige telling (zonder datum)',
+  // Overview of the counts (CNT-05 to CNT-09).
+  speciesName: { hazen: 'Hazen', patrijzen: 'Patrijzen', fazanten: 'Fazanten' },
+  legacyCountName: 'Oude telling',
+  countNoDate: 'Zonder datum, van voor de tellingen per datum',
+  countOpen: 'Open',
+  countClosed: 'Afgesloten',
   countFields: (n) => (n === 1 ? '1 veld' : n + ' velden'),
   countsEmpty: 'Nog geen tellingen.',
   countShown: 'Op de kaart. Tik om te verbergen.',
   countTapToShow: 'Tik om op de kaart te tonen.',
+  countingHere: 'Je telt hierin op dit toestel',
+  countResume: 'Verder tellen',
+  countClose: 'Afsluiten',
+  countReopen: 'Opnieuw openen',
+  countReopened: 'Telling staat weer open',
+  countDateInvalid: 'Kies een geldige datum.',
+  countStarted: (name) => 'Telling "' + name + '" gestart. Tik op een veld om te tellen.',
+  countResumed: (name) => 'Je telt verder in "' + name + '". Tik op een veld.',
+  countEnded: (name) => 'De telling "' + name + '" is afgesloten.',
+  countSummaryAsk: 'Telling afsluiten?',
+  countSummaryAskHint: 'Na het afsluiten kan niemand nog in deze telling tellen. Dit is het totaal tot nu toe.',
+  countSummaryClosed: 'Telling afgesloten',
+  countSummaryEnd: 'Dit is het eindtotaal van de telling.',
+  countSummaryDone: 'Sluiten',
+  countNothingCounted: 'Er is niets geteld.',
+  countsNeedRules: 'Tellingen per datum werken pas als de beheerder de nieuwe databaseregels publiceert.',
+  // The counters in the field panel.
+  countingIn: (name, date) => 'Telling: ' + name + ' · ' + date,
+  countViewing: (name) => 'Je bekijkt: ' + name + '. Tellen kan alleen in een open telling.',
+  countNoneHere: 'Er loopt geen telling op dit toestel. Start een telling of tel verder in een open telling.',
+  countNoneLid: 'Kies een telling bij Tellingen om ze hier te bekijken.',
+  countOpenPanel: 'Naar Tellingen',
 
   pond: 'Vijver',
   pondPlaceholder: 'bv. naam, diepte, opmerkingen...',
@@ -109,7 +135,10 @@ export const TEXT = {
   exportBusy: 'Gegevens ophalen...',
   exportSave: 'Back-up bewaren',
   exportContents: (counts) => {
-    const words = { fields: ['veld', 'velden'], pins: ['pin', 'pinnen'], drawings: ['tekening', 'tekeningen'], water: ['vijver', 'vijvers'], members: ['lid', 'leden'] };
+    const words = {
+      fields: ['veld', 'velden'], pins: ['pin', 'pinnen'], drawings: ['tekening', 'tekeningen'], water: ['vijver', 'vijvers'],
+      counts: ['telling', 'tellingen'], countEntries: ['getelde veld', 'getelde velden'], members: ['lid', 'leden'],
+    };
     return Object.entries(words)
       .filter(([name]) => counts && typeof counts[name] === 'number')
       .map(([name, [one, more]]) => counts[name] + ' ' + (counts[name] === 1 ? one : more))

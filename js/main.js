@@ -22,6 +22,8 @@ import { initDrawings, cancelArrowPoint, closeDrawToolbar } from './drawings.js'
 import { initGeo, showBanner } from './geo.js';
 import { initSyncChip, updateSyncStatus } from './sync-chip.js';
 import { initCountsPanel, renderCountsList } from './counts-panel.js';
+import { groupEntries } from './counts.js';
+import { loadActiveCount, dropClosedActiveCount } from './active-count.js';
 
 let syncing = false;
 
@@ -33,11 +35,20 @@ function leaveEditing() {
   hidePopover();
 }
 
+/** After counts or what was counted changed: the overview, the map and the open panel. */
+function countsChanged() {
+  refreshFieldOutlines();
+  renderBadges();
+  renderCountsList();
+  if (state.selectedFieldId) fillSheetFromData(state.selectedFieldId);
+}
+
 function startSync() {
   if (syncing) return;
   syncing = true;
   initSyncChip();
   let warned = false;
+  let warnedCounts = false;
   subscribe({
     onFields(map) {
       state.fieldsData = map;
@@ -58,8 +69,26 @@ function startSync() {
     onWater(map) {
       state.waterNotes = map;
     },
+    onCounts(list) {
+      state.counts = list;
+      state.countsLoaded = true;
+      // The count of this phone was closed, here or elsewhere: stop counting in it (CNT-06).
+      const ended = dropClosedActiveCount();
+      if (ended) toast(TEXT.countEnded(ended.name), 4500);
+      countsChanged();
+    },
+    onCountEntries(list) {
+      state.countEntries = groupEntries(list);
+      countsChanged();
+    },
     onError(collectionName, err) {
       console.warn(collectionName + ' sync error', err);
+      // Rules from before the counts with a date: the rest of the app keeps working.
+      if (['counts', 'countEntries'].includes(collectionName) && err.code === 'permission-denied') {
+        if (!warnedCounts) toast(TEXT.countsNeedRules, 6000);
+        warnedCounts = true;
+        return;
+      }
       // One message is enough; the status in the header stays visible.
       if (warned) return;
       warned = true;
@@ -86,6 +115,9 @@ async function boot() {
   $('#infoToggle').onclick = () => {
     if ($('#infoPanel').classList.toggle('show')) $('#countsPanel').classList.remove('show');
   };
+  // Counting goes on in the count of this phone after a restart (CNT-06), and shows it.
+  loadActiveCount();
+  state.shownCount = state.activeCountId;
   initCountsPanel({
     changed() {
       refreshFieldOutlines();
@@ -111,6 +143,8 @@ async function boot() {
     ready() {
       if (!mayEdit()) leaveEditing();
       startSync();
+      // What may be done with a count depends on the role.
+      renderCountsList();
     },
   });
 }

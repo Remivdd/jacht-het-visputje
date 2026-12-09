@@ -115,7 +115,9 @@ export function collection(_db, name) {
   return { kind: 'collection', name };
 }
 
-export function doc(_db, name, id) {
+// doc(db, name, id), or doc(collection(db, name)) for a new document with a fresh id.
+export function doc(first, name, id) {
+  if (first && first.kind === 'collection') return { kind: 'doc', name: first.name, id: 'fake' + db.nextId++ };
   return { kind: 'doc', name, id };
 }
 

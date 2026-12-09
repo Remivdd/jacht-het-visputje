@@ -10,7 +10,9 @@ import { LEGACY_COUNT } from './counts.js';
 
 /** The counts of the count chosen in the overview, by field id; null when none is shown. */
 function shownCounts() {
-  return state.shownCount === LEGACY_COUNT ? state.fieldsData : null;
+  if (!state.shownCount) return null;
+  if (state.shownCount === LEGACY_COUNT) return state.fieldsData;
+  return state.countEntries[state.shownCount] || {};
 }
 
 function imageLayer(tiles) {

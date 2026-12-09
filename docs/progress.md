@@ -9,9 +9,10 @@
 | Veiligheidscontrole 1 en 2 | klaar | Geen kwetsbaarheden; één klein punt in `firebase.json` opgelost |
 | 3. Beveiliging | klaar, te reviewen; **uitrollen door Remi** | Zie hieronder, en de stappen in de README |
 | Veiligheidscontrole 3 | klaar | Geen kwetsbaarheden; twee kleine verstevigingen |
-| 7. Traques en tellingen tonen | klaar, te reviewen; **regels plakken door Remi** | Zie hieronder |
-| 8. Tellingen per datum | niet gestart | Volgende |
-| 9. Afdrukken naar pdf | niet gestart | |
+| 7. Traques en tellingen tonen | klaar, online sinds 09/12/2026 | Zie hieronder |
+| 8. Tellingen per datum | klaar, te reviewen; **regels plakken door Remi** | Zie hieronder |
+| Veiligheidscontrole 8 | klaar | Geen kwetsbaarheden; één kleine aanpassing |
+| 9. Afdrukken naar pdf | niet gestart | Volgende |
 | 4. Gegevens veilig | niet gestart | Na 7 tot 9, op vraag van Remi |
 | 5. Offline app | niet gestart | |
 | 6. Open punten | niet gestart | |
@@ -153,10 +154,47 @@ Bewust zo gelaten, voor later:
 - Traquenummers geven mag elke bewerker, net als tellen en tekenen.
 - Welke telling op de kaart staat, onthoudt de app niet: na het herladen staat er geen.
 
+## Mijlpaal 8: tellingen per datum (09/12/2026)
+
+**Wat er veranderde**
+
+- Een telling starten met een naam en een datum, standaard vandaag (CNT-05). Het veldpaneel telt voortaan in de telling van dit toestel; bovenaan staat in welke.
+- Verder tellen (CNT-06): het toestel onthoudt zijn telling, ook na een herstart of een lege batterij. Op een ander toestel kies je "Verder tellen". Meerdere jagers tellen tegelijk; de aantallen tellen op.
+- Afsluiten (CNT-08): eerst het totaal tot nu toe met de regio en een vraag, daarna het eindtotaal per soort. Een afgesloten telling is alleen nog te bekijken. Alleen de beheerder kan ze opnieuw openen.
+- Overzicht (CNT-07): open tellingen eerst, dan nieuwste datum eerst, met totalen die meelopen. De knop "Tellingen" krijgt een rood bolletje zolang dit toestel telt.
+- De oude getallen zonder datum blijven bewaard en staan onderaan als "Oude telling" (CNT-09). De app schrijft er niet meer in. Niets omgezet.
+- Nieuwe collecties `counts` en `countEntries`, met regels: tellen alleen in een open telling, alleen bewerkers en de beheerder, nooit onder 0. Niemand verwijdert tellingen via de app; dat komt met de prullenbak.
+- De back-up bevat de tellingen per datum.
+- Staan de nieuwe regels nog niet online, dan blijft de rest van de app gewoon werken. Een melding zegt dat tellingen per datum de nieuwe regels nodig hebben.
+
+**Hoe gecontroleerd**
+
+- 48 unit tests (nieuw: groeperen per telling, volgorde, datums, naam) en 21 regeltests (nieuw: starten, tellen alleen in een open telling, afsluiten en opnieuw openen, niemand verwijdert).
+- De browsertest in drie standen zonder problemen; tegen de emulators met de echte regels 33 stappen. Nieuw: geen + en − zonder telling, een telling starten, tellen, de app herladen en verder tellen, het overzicht, afsluiten met het eindtotaal, een lid kijkt alleen, de beheerder opent opnieuw en sluit af, en tellen zonder bereik komt later aan.
+- Apart nagekeken: deze versie met de regels die nu online staan. De app blijft verbonden en meldt dat de nieuwe regels nodig zijn; een telling starten wordt geweigerd met een melding.
+
+**Eerst nakijken door een mens**
+
+- Eerst de nieuwe regels plakken en publiceren, dan pas samenvoegen.
+- Op een gsm: start een telling, tel op twee toestellen tegelijk, sluit de app en tel verder, en sluit de telling af.
+
+**Keuzes** (stopconditie: eenvoudigste veilige optie)
+
+- Wat per veld geteld werd, staat in een eigen collectie `countEntries` met id `{telling}_{veld}`, niet onder de telling. Zo volstaat één luisteraar voor alle totalen, en blijven back-up en export eenvoudig.
+- Welke telling een toestel telt, staat op dat toestel (localStorage), niet in de database. Afmelden wist het.
+- Een lege naam wordt "Telling" met de datum. Naam en datum aanpassen na het starten kan niet; een telling verwijderen ook niet, tot de prullenbak er is.
+- Opnieuw openen mag alleen de beheerder, zodat een afgesloten telling niet ongemerkt verandert.
+
+## Veiligheidscontrole na mijlpaal 8 (09/12/2026)
+
+Geen kwetsbaarheden. Nagekeken: wie een telling mag starten, afsluiten en opnieuw openen; tellen alleen in een bestaande, open telling en nooit in een andere telling of een ander veld dan het id zegt; niemand verwijdert; namen van tellingen komen overal als gewone tekst op het scherm; het nummer van de telling op de gsm kan geen andere plaats in de database aanwijzen.
+
+Eén kleine aanpassing, geen veiligheidsprobleem: de oude telling zonder datum heeft in de app een id dat geen echte telling kan hebben (`_legacy`). Zo kan een telling met het id `legacy`, aangemaakt buiten de app om, het overzicht niet meer verwarren.
+
 ## Open vragen
 
 - ADR 0001: akkoord met een statische PWA met Firebase in plaats van .NET? *(Remi: "begin maar", 08/12/2026)*
 - AUTH-03: alleen aangemelde jagers mogen kijken (zo gebouwd). Akkoord, of moet iedereen met de link kunnen kijken?
 - AUTH-04 en AUTH-05: eigen account per jager en de drie rollen (zo gebouwd). Akkoord?
-- CNT-05: tellingen per seizoen of per teldatum bijhouden?
+- CNT-05: tellingen per seizoen of per teldatum bijhouden? *(Remi: per teldatum, 09/12/2026; gebouwd in mijlpaal 8)*
 - De app staat nu op GitHub Pages. Pas na de verhuizing naar Firebase Hosting kan de repo privé.

@@ -90,11 +90,18 @@ function seedWithMembers() {
   return { ...SEED, members };
 }
 
+// The date of a count started today, as stored (CNT-05).
+function todayIso() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 function expectedDb() {
   const b = USERS.bewerker.uid;
   return {
+    // The old counts without a date stay as they were (CNT-09); a remote change set patrijzen to 0.
     fields: {
-      v11: { hazen: 3, patrijzen: 0, fazanten: 1, traque: 2, notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.lid.uid },
+      v11: { hazen: 2, patrijzen: 0, fazanten: 0, traque: 2, notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.lid.uid },
       v304: { traque: 1 },
     },
     pins: [{ type: 'gevaar', desc: 'Prikkeldraad <laag>', createdBy: b }],
@@ -104,6 +111,9 @@ function expectedDb() {
       { type: 'dot', color: '#eab308', createdBy: b },
     ],
     water: { w1: { notes: 'Vijver aan de hoeve, 2 m diep', updatedBy: b } },
+    // Started and counted by the bewerker, closed by the beheerder after opening it again.
+    counts: [{ name: 'Voorjaarstelling', date: todayIso(), status: 'closed', createdBy: b, closedBy: USERS.beheerder.uid }],
+    countEntries: [{ field: 'v11', hazen: 3, fazanten: 1, updatedBy: b }],
   };
 }
 
@@ -112,7 +122,9 @@ function checkBackup(backup, problems) {
   const c = backup.collections || {};
   const ok = (cond, message) => { if (!cond) problems.push('backup: ' + message); };
   ok(backup.project && /^\d{4}-\d{2}-\d{2}T/.test(backup.exportedAt), 'has project and time');
-  ok(c.fields && c.fields.v11 && c.fields.v11.hazen === 3, 'holds the counts of v11');
+  ok(c.fields && c.fields.v11 && c.fields.v11.hazen === 2, 'holds the old counts of v11');
+  ok(c.counts && Object.values(c.counts).length === 1 && Object.values(c.counts)[0].name === 'Voorjaarstelling', 'holds the count with a date');
+  ok(c.countEntries && Object.values(c.countEntries).some((e) => e.field === 'v11' && e.hazen === 3), 'holds what was counted in it');
   ok(c.pins && Object.keys(c.pins).length === 1, 'holds the one pin');
   ok(c.drawings && Object.keys(c.drawings).length === 3, 'holds the three drawings');
   ok(c.water && c.water.w1 && /2 m diep/.test(c.water.w1.notes), 'holds the pond notes');
@@ -178,7 +190,7 @@ async function emulatorSet(collection, id, data, fieldPaths) {
 }
 async function emulatorDump() {
   const out = {};
-  for (const name of ['fields', 'pins', 'drawings', 'water']) {
+  for (const name of ['fields', 'pins', 'drawings', 'water', 'counts', 'countEntries']) {
     const res = await fetch(restBase() + '/' + name + '?pageSize=300', { headers: ADMIN });
     const body = await res.json();
     out[name] = Object.fromEntries((body.documents || []).map((d) => [d.name.split('/').pop(), fromFields(d.fields || {})]));
@@ -198,7 +210,7 @@ function checkFinalDb(db, problems) {
       if (!same(actual, expected)) problems.push('db: ' + name + '/' + id + ' is ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected));
     }
   }
-  for (const name of ['pins', 'drawings']) {
+  for (const name of ['pins', 'drawings', 'counts', 'countEntries']) {
     const keys = [...new Set(EXPECTED[name].flatMap((e) => Object.keys(e)))];
     const sortKey = (o) => JSON.stringify(o);
     const actual = Object.values(db[name] || {}).map((d) => pick(d, keys)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
@@ -217,6 +229,8 @@ async function main() {
   const browser = await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 1,
+    // As on a phone in Flanders: a date box shows 09/12/2026.
+    locale: 'nl-BE', timezoneId: 'Europe/Brussels',
     // Somewhere in Ieper, outside the hunting grounds: for the distance message.
     geolocation: { latitude: 50.8503, longitude: 2.8851 }, permissions: ['geolocation'],
   });
@@ -402,17 +416,47 @@ async function main() {
     await page.waitForTimeout(300);
     await shot('veldpaneel');
 
+    // CNT-05: counting happens in a count with a date; without one the panel says so.
     await page.click('#sheetAnimalsBtn');
-    check(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]'), 'a bewerker sees the counter buttons');
+    check(await page.isVisible('#countersNone'), 'without a count the panel says how to start one');
+    check(!(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]')), 'no counter buttons without a count');
     check(!(await page.isVisible('#editHint')), 'no edit rights hint for a bewerker');
+    await shot('telling-zonder-telling');
+    await page.click('#countersOpenPanel');
+    await page.waitForSelector('#countsPanel', { state: 'visible' });
+    check(!(await page.$eval('#sheet', (s) => s.classList.contains('show'))), 'the field panel makes way for the overview');
+    const legacyRow = '#countsList .count-row[data-status="legacy"]';
+    check(/Zonder datum/.test(await text(legacyRow + ' .count-meta')), 'the old counts stay, without a date (CNT-09)');
+    await page.click('#newCountBtn');
+    const [today, todayNl] = await page.evaluate(() => {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      return [d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear()];
+    });
+    check(await page.inputValue('#newCountDate') === today, 'a new count is dated today');
+    await page.fill('#newCountName', 'Voorjaarstelling');
+    await shot('nieuwe-telling');
+    await page.click('#newCountStart');
+    await waitForText('#toast', /Voorjaarstelling.*gestart/);
+    check(!(await page.isVisible('#countsPanel')), 'the overview closes when the count starts');
+    check(await page.$eval('#countsToggle', (b) => b.classList.contains('counting')), 'the Tellingen button shows that this phone counts');
+
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    await page.click('#sheetAnimalsBtn');
+    check((await text('#countersFor')) === 'Telling: Voorjaarstelling · ' + todayNl, 'the panel names the count: ' + await text('#countersFor'));
+    check(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]'), 'a bewerker sees the counter buttons');
+    check(await text('.stepper[data-field="hazen"] .val') === '0', 'a new count starts at 0, the old count stays apart');
     await shot('telling');
 
     await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
+    await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
     await page.click('.stepper[data-field="fazanten"] button[data-d="1"]');
     await page.click('.stepper[data-field="patrijzen"] button[data-d="-1"]');
-    await page.click('.stepper[data-field="patrijzen"] button[data-d="-1"]');
     await page.waitForTimeout(500);
+    check(await text('.stepper[data-field="hazen"] .val') === '2', 'counted 2 hazen');
     check(await text('.stepper[data-field="patrijzen"] .val') === '0', 'count stays at 0');
+    check(await badgeCount() === 2, 'what is counted shows on the map while counting');
     await shot('geteld');
 
     // L7: a change from another device must not wipe what is being typed.
@@ -517,30 +561,58 @@ async function main() {
     await page.waitForTimeout(500);
     check(!(await page.isVisible('#popover')), 'pond popover closes after saving');
 
-    // CNT-07: the overview lists the count with its totals; tapping it shows it on the map.
-    check(await badgeCount() === 0, 'counting does not put counts on the map');
+    // CNT-06: the phone dies or the app is closed; counting goes on in the same count.
+    await page.reload();
+    await settle(1500);
+    await waitForText('#syncStatus', /Verbonden/);
+    check(await page.$eval('#countsToggle', (b) => b.classList.contains('counting')), 'after a restart this phone still counts in the open count');
+    await page.click('.tab[data-id="10200072"]');
+    await settle(800);
+    await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+    await settle(300);
+    check(await badgeCount() === 2, 'after a restart the count is on the map again');
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    await page.click('#sheetAnimalsBtn');
+    check(/Voorjaarstelling/.test(await text('#countersFor')), 'after a restart the panel counts in the same count');
+    await page.click('.stepper[data-field="hazen"] button[data-d="1"]');
+    await page.waitForTimeout(400);
+    check(await text('.stepper[data-field="hazen"] .val') === '3', 'counting goes on where it stopped (CNT-06)');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(300);
+
+    // CNT-07: the overview: open counts first, with their totals, the old count last.
     await page.click('#countsToggle');
-    const row = '#countsList .count-row[data-id="legacy"]';
-    await page.waitForSelector(row);
-    const total = (k) => text(row + ' .count-total[data-species="' + k + '"]');
-    check(await total('hazen') === '3' && await total('patrijzen') === '0' && await total('fazanten') === '1', 'overview shows the totals');
-    check(/Geluwe · 1 veld/.test(await text(row + ' .count-region')), 'overview shows where was counted: ' + await text(row + ' .count-region'));
+    const countRow = '#countsList .count-row[data-status="open"]';
+    await page.waitForSelector(countRow);
+    const order = await page.$$eval('#countsList .count-row', (rows) => rows.map((r) => r.dataset.status).join(','));
+    check(order === 'open,legacy', 'open count first, the old count last: ' + order);
+    const total = (row, k) => text(row + ' .count-total[data-species="' + k + '"] .count-number');
+    check(await total(countRow, 'hazen') === '3' && await total(countRow, 'patrijzen') === '0' && await total(countRow, 'fazanten') === '1', 'overview shows the totals of the count');
+    check(/Geluwe · 1 veld/.test(await text(countRow + ' .count-region')), 'overview shows where was counted: ' + await text(countRow + ' .count-region'));
+    check((await text(countRow + ' .count-meta')) === todayNl + ' · Open', 'overview shows the date and that it is open');
+    check(await page.isVisible(countRow + ' .count-here'), 'overview says that this phone counts in it');
+    check(await total(legacyRow, 'hazen') === '2' && await total(legacyRow, 'patrijzen') === '0', 'the old count keeps its numbers (CNT-09)');
     await shot('tellingen');
-    await page.click(row);
+    await page.click(countRow + ' .count-main');
     await page.waitForTimeout(300);
     check(!(await page.isVisible('#countsPanel')), 'overview closes when a count is chosen');
-    check(await badgeCount() === 2, 'the chosen count is on the map: hazen and fazanten');
+    check(await badgeCount() === 0, 'tapping the shown count hides it');
+    await page.click('#countsToggle');
+    await page.click(legacyRow + ' .count-main');
+    await page.waitForTimeout(300);
+    check(await badgeCount() === 1, 'the old count on the map instead: only hazen');
     check(await page.getAttribute('#badgesG .count-badge[data-species="hazen"] use', 'href') === '#ico-haas', 'a small hare next to the number of hazen');
     check(await page.$eval('#countsToggle', (b) => b.classList.contains('active')), 'the button shows that a count is on the map');
+    await page.click('#countsToggle');
+    await page.click(countRow + ' .count-main');
+    await page.waitForTimeout(300);
+    check(await badgeCount() === 2, 'choosing the count shows it again: hazen and fazanten');
     await page.click('.tab[data-id="10200072"]');
     await settle(800);
     await focus(FIELD.x, FIELD.y, 1.2, { x: 195, y: 420 });
     await settle(300);
     await shot('telling-op-kaart');
-    await page.click('#countsToggle');
-    await page.click(row);
-    await page.waitForTimeout(300);
-    check(await badgeCount() === 0, 'tapping the count again hides it');
 
     await page.click('#infoToggle');
     await shot('legende');
@@ -575,7 +647,8 @@ async function main() {
       const until = Date.now() + 15000;
       let hazen;
       while (Date.now() < until) {
-        hazen = (await emulatorDump()).fields.v11.hazen;
+        const entry = Object.values((await emulatorDump()).countEntries).find((e) => e.field === FIELD.id);
+        hazen = entry && entry.hazen;
         if (hazen === 4) break;
         await page.waitForTimeout(300);
       }
@@ -585,6 +658,34 @@ async function main() {
       await page.waitForTimeout(1500);
       await page.click('#sheetClose');
     }
+
+    // CNT-08: closing asks first and shows the total of the day with the region.
+    await page.click('#countsToggle');
+    await page.click(countRow + ' .count-close');
+    await page.waitForSelector('#countSummary', { state: 'visible' });
+    check(/afsluiten\?/i.test(await text('#countSummaryTitle')), 'closing a count asks first');
+    const summaryTotal = (k) => text('#countSummaryTotals .count-total[data-species="' + k + '"] .count-number');
+    check(await summaryTotal('hazen') === '3' && await summaryTotal('patrijzen') === '0' && await summaryTotal('fazanten') === '1', 'the total of the count');
+    check(/Geluwe · 1 veld/.test(await text('#countSummaryRegion')), 'the total names where was counted');
+    await shot('afsluiten');
+    await page.click('#countSummaryConfirm');
+    await waitForText('#countSummaryTitle', /afgesloten/i);
+    check(/eindtotaal/.test(await text('#countSummaryHint')), 'after closing it is the end total');
+    await shot('afgesloten');
+    await page.click('#countSummaryConfirm');
+    check(!(await page.isVisible('#countSummary')), 'the total closes');
+    check(!(await page.$eval('#countsToggle', (b) => b.classList.contains('counting'))), 'this phone no longer counts after closing');
+    check(await badgeCount() === 2, 'the end total stays on the map');
+    await page.click('.tab[data-id="10200072"]');
+    await settle(800);
+    await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    await page.click('#sheetAnimalsBtn');
+    check(/Je bekijkt/.test(await text('#countersFor')), 'a closed count can still be looked at');
+    check(!(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]')), 'nobody counts in a closed count');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(300);
 
     // ---------- account, and the other roles ----------
     await page.click('#fabAccount');
@@ -609,14 +710,26 @@ async function main() {
     check(!(await page.isVisible('#sheetDrawBtn')), 'no draw button in the field panel for a lid');
     check(await page.isDisabled('#traqueInput') && await page.inputValue('#traqueInput') === '2', 'a lid sees the traque number but cannot change it');
     await page.click('#sheetAnimalsBtn');
-    check(await text('.stepper[data-field="hazen"] .val') === '3', 'a lid sees the counts');
-    check(!(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]')), 'no counter buttons for a lid');
+    check(/Kies een telling/.test(await text('#countersNoneText')), 'a lid is told to pick a count to look at');
     check(await page.isVisible('#editHint'), 'a lid sees why counting is not possible');
     await page.click('#fieldNotes');
     await page.fill('#fieldNotes', 'Testveld, maïs geoogst. Gezien door een lid.');
     await page.click('#sheetClose');
     await page.waitForTimeout(800);
     await shot('lid');
+    // A lid looks at counts, but does not start, resume or close one.
+    await page.click('#countsToggle');
+    check(!(await page.isVisible('#newCountBtn')), 'a lid cannot start a count');
+    check((await page.$$('#countsList .count-actions button')).length === 0, 'a lid cannot resume, close or open a count');
+    await page.click('#countsList .count-row[data-status="closed"] .count-main');
+    await page.waitForTimeout(300);
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    await page.click('#sheetAnimalsBtn');
+    check(await text('.stepper[data-field="hazen"] .val') === '3', 'a lid sees the counts');
+    check(!(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]')), 'no counter buttons for a lid');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(300);
     await signOut();
 
     // DAT-02: the beheerder makes a backup, with the data straight from the server.
@@ -653,6 +766,16 @@ async function main() {
     const shared = await page.evaluate(() => globalThis.__sharedFile);
     check(shared && /^visputje-.*\.json$/.test(shared.name) && shared.size > 200, 'phone hands the backup to the share sheet');
     await page.click('#fabAccount');
+    // A count closed by mistake: only the beheerder opens it again.
+    await page.click('#countsToggle');
+    await page.click('#countsList .count-row[data-status="closed"] .count-reopen');
+    await page.waitForSelector('#countsList .count-row[data-status="open"] .count-resume');
+    check(true, 'an opened count can be counted in again');
+    await shot('opnieuw-open');
+    await page.click('#countsList .count-row[data-status="open"] .count-close');
+    await page.click('#countSummaryConfirm');
+    await waitForText('#countSummaryTitle', /afgesloten/i);
+    await page.click('#countSummaryConfirm');
     await signOut();
 
     // AUTH-04: an account without membership sees nothing.

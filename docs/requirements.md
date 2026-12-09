@@ -25,11 +25,11 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 - **CNT-02** Een telling aanpassen vraagt bewerkrecht.
 - **CNT-03** Op de kaart staat per soort een gekleurd bolletje met het aantal. Een veld met een telling krijgt een oranje rand. *Gewijzigd (09/12/2026): standaard staan er geen tellingen op de kaart, dat is te druk. Een telling verschijnt pas als je ze kiest in het overzicht van de tellingen (CNT-07). Naast elk aantal staat een klein haasje, patrijsje of fazantje.*
 - **CNT-04** Twee jagers die tegelijk op hetzelfde veld tellen, verliezen geen tellingen. *Gedaan in mijlpaal 2.* Verlagen twee jagers op hetzelfde moment een telling van 1, dan weigert de database de tweede (sinds mijlpaal 3): de telling blijft 0 en die jager krijgt een melding.
-- **CNT-05** Tellingen per teldatum bijhouden, zodat je jaren kunt vergelijken. **(nieuw, beslist 09/12/2026)** Je start een telling met een datum (standaard vandaag) en een naam, en telt dan per veld. Meerdere jagers tellen tegelijk in dezelfde telling.
-- **CNT-06** Een telling blijft open tot iemand ze afsluit. Valt een gsm uit of stop je even, dan tel je later verder in dezelfde telling, ook op een ander toestel. **(nieuw)**
-- **CNT-07** Een apart overzicht toont alle tellingen: de open eerst, dan per datum, met de totalen per soort, die meelopen terwijl er geteld wordt. Een telling aantikken toont ze op de kaart; nog eens tikken verbergt ze. **(nieuw)**
-- **CNT-08** Bij het afsluiten toont de app het eindtotaal van die dag per soort, met de regio waar geteld werd: de jachtgebieden en het aantal velden. **(nieuw)**
-- **CNT-09** De tellingen van voor CNT-05 (zonder datum) blijven bewaard en zichtbaar als "oude telling zonder datum". Omzetten gebeurt alleen na een back-up en met akkoord (DAT-03). **(nieuw)**
+- **CNT-05** Tellingen per teldatum bijhouden, zodat je jaren kunt vergelijken. **(nieuw, beslist 09/12/2026)** Je start een telling met een datum (standaard vandaag) en een naam, en telt dan per veld. Meerdere jagers tellen tegelijk in dezelfde telling. *Gedaan in mijlpaal 8.*
+- **CNT-06** Een telling blijft open tot iemand ze afsluit. Valt een gsm uit of stop je even, dan tel je later verder in dezelfde telling, ook op een ander toestel. **(nieuw)** *Gedaan in mijlpaal 8.* Alleen de beheerder kan een afgesloten telling opnieuw openen.
+- **CNT-07** Een apart overzicht toont alle tellingen: de open eerst, dan per datum, met de totalen per soort, die meelopen terwijl er geteld wordt. Een telling aantikken toont ze op de kaart; nog eens tikken verbergt ze. **(nieuw)** *Gedaan in mijlpaal 7 en 8.*
+- **CNT-08** Bij het afsluiten toont de app het eindtotaal van die dag per soort, met de regio waar geteld werd: de jachtgebieden en het aantal velden. **(nieuw)** *Gedaan in mijlpaal 8.*
+- **CNT-09** De tellingen van voor CNT-05 (zonder datum) blijven bewaard en zichtbaar als "oude telling zonder datum". Omzetten gebeurt alleen na een back-up en met akkoord (DAT-03). **(nieuw)** *Gedaan in mijlpaal 8: de oude getallen staan als "Oude telling" onderaan het overzicht. Er is niets omgezet.*
 
 ## Traques (TRQ)
 

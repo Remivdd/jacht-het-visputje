@@ -39,13 +39,34 @@ Regels:
 
 Wijzigingen wachten nooit op de server: ze staan meteen in beeld en in de lokale kopie. Weigert de server een wijziging, dan meldt de app dat en zet ze het scherm terug.
 
-### 2.2 Tellen
+### 2.2 Tellen (per datum, sinds mijlpaal 8)
 
-1. Tik op een veld: het veldpaneel opent.
-2. Tik op "Telling": de tellers verschijnen.
-3. Zonder bewerkrecht: tellers zichtbaar, knoppen + en − verborgen, met uitleg.
-4. Met bewerkrecht: + of − past het aantal meteen aan op het scherm en verhoogt of verlaagt het in de database met een atomaire bewerking (CNT-04). Nooit onder 0.
-5. Mislukt het opslaan, dan zet de app het getal terug en meldt dat (SYN-03). Offline blijft de wijziging bewaard en gaat ze later door.
+Een telling starten (CNT-05), bewerkrecht nodig:
+
+1. Tik op "Tellingen", dan op "Nieuwe telling".
+2. Vul een naam in (leeg wordt "Telling 09/12/2026") en een datum (standaard vandaag). Tik op "Starten".
+3. Dit toestel telt vanaf nu in die telling: de knop "Tellingen" krijgt een rood bolletje en de telling staat op de kaart.
+
+Tellen:
+
+1. Tik op een veld, dan op "Telling". Bovenaan staat in welke telling je telt.
+2. + of − past het aantal meteen aan op het scherm en verhoogt of verlaagt het in de database met een atomaire bewerking (CNT-04). Nooit onder 0.
+3. Mislukt het opslaan, dan zet de app het getal terug en meldt dat (SYN-03). Offline blijft de wijziging bewaard en gaat ze later door.
+4. Zonder telling op dit toestel: geen + en −, wel een knop naar "Tellingen". Staat er een telling op de kaart, dan toont het paneel die getallen, zonder + en −.
+5. Zonder bewerkrecht: alleen kijken, met uitleg.
+
+Verder tellen (CNT-06):
+
+- Valt de gsm uit of sluit je de app, dan telt dit toestel na het openen verder in dezelfde telling; die staat meteen weer op de kaart.
+- Op een ander toestel: "Tellingen", dan "Verder tellen" bij de open telling. Meerdere jagers tellen zo tegelijk in dezelfde telling.
+
+Afsluiten (CNT-08):
+
+1. "Tellingen", dan "Afsluiten" bij de open telling. De app toont het totaal tot nu toe per soort, met de regio (jachtgebieden en aantal velden), en vraagt of je wilt afsluiten.
+2. Na "Afsluiten" toont ze het eindtotaal. Niemand kan nog tellen in die telling; wie erin telde, krijgt een melding.
+3. Alleen de beheerder kan een afgesloten telling opnieuw openen, voor een telling die per vergissing werd afgesloten.
+
+Overzicht (CNT-07): open tellingen eerst, dan op datum (nieuwste eerst), de oude telling zonder datum onderaan (CNT-09). De totalen lopen mee terwijl er geteld wordt. Een telling aantikken toont ze op de kaart; nog eens tikken verbergt ze.
 
 ### 2.2b Traques
 
@@ -97,5 +118,9 @@ Bestaande collecties blijven (DAT-03). Velden met **(nieuw)** komen erbij; besta
 | `drawings` | automatisch | `type` (`arrow`, `dot`), `points` (lijst van `{x, y}`), `color`, `createdAt`, `createdBy` **(nieuw)**, `deletedAt` **(nieuw)** |
 | `water` | vijver-id uit de kaart (`w1`...) | `notes`, `updatedAt` **(nieuw)**, `updatedBy` **(nieuw)** |
 | `members` **(nieuw)** | uid uit Firebase Authentication | `name`, `role` (`lid`, `bewerker`, `beheerder`) |
+| `counts` **(nieuw, mijlpaal 8)** | automatisch | `name`, `date` (`2026-12-09`), `status` (`open`, `closed`), `createdAt`, `createdBy`, `closedAt`, `closedBy`, `updatedAt`, `updatedBy` |
+| `countEntries` **(nieuw, mijlpaal 8)** | `{telling}_{veld}`, bv. `Ab12_v11` | `count` (id van de telling), `field` (veld-id), `hazen`, `patrijzen`, `fazanten`, `updatedAt`, `updatedBy` |
+
+De getallen in `fields` zijn de oude telling zonder datum (CNT-09). De app schrijft er niet meer in, maar ze blijven bewaard en zichtbaar.
 
 Coördinaten `x` en `y` zijn kaartpixels in het assenstelsel van `WORLD` (niet lat/lon). Wie de kaartgegevens opnieuw genereert, moet dat assenstelsel behouden, anders staan pinnen en tekeningen op de verkeerde plaats.
