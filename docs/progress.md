@@ -3,16 +3,17 @@
 | Mijlpaal | Status | Opmerking |
 |---|---|---|
 | Spec en plan | klaar voor nalezing | `requirements.md`, `flow.md`, ADR 0001 en 0002, analyse |
-| 0. App terug aan de praat | **wacht op Remi** | Samen met mijlpaal 3, zonder de database tijdelijk open te zetten: de stappen in de README. Op 08/12/2026 weigert de database nog alles. |
-| 1. Opsplitsen | klaar, te reviewen | Zie hieronder |
-| 2. Robuust | klaar, te reviewen | Zie hieronder |
+| 0. App terug aan de praat | klaar | Samen met mijlpaal 3, zonder de database tijdelijk open te zetten. Werkt weer sinds 08/12/2026, met aanmelden. |
+| 1. Opsplitsen | klaar, online sinds 08/12/2026 | Zie hieronder |
+| 2. Robuust | klaar, online sinds 08/12/2026 | Zie hieronder |
 | Veiligheidscontrole 1 en 2 | klaar | Geen kwetsbaarheden; één klein punt in `firebase.json` opgelost |
-| 3. Beveiliging | klaar, te reviewen; **uitrollen door Remi** | Zie hieronder, en de stappen in de README |
+| 3. Beveiliging | klaar, online sinds 08/12/2026 | Zie hieronder, en de stappen in de README |
 | Veiligheidscontrole 3 | klaar | Geen kwetsbaarheden; twee kleine verstevigingen |
 | 7. Traques en tellingen tonen | klaar, online sinds 09/12/2026 | Zie hieronder |
 | 8. Tellingen per datum | klaar, online sinds 09/12/2026 | Zie hieronder |
 | Veiligheidscontrole 8 | klaar | Geen kwetsbaarheden; één kleine aanpassing |
 | 9. Afdrukken naar pdf | klaar, te reviewen | Zie hieronder. Geen nieuwe databaseregels nodig |
+| Veiligheidscontrole 9 | klaar | Geen kwetsbaarheden |
 | 4. Gegevens veilig | niet gestart | Na 7 tot 9, op vraag van Remi |
 | 5. Offline app | niet gestart | |
 | 6. Open punten | niet gestart | |
@@ -222,6 +223,10 @@ Bewust zo gelaten, voor later:
 Geen kwetsbaarheden. Nagekeken: wie een telling mag starten, afsluiten en opnieuw openen; tellen alleen in een bestaande, open telling en nooit in een andere telling of een ander veld dan het id zegt; niemand verwijdert; namen van tellingen komen overal als gewone tekst op het scherm; het nummer van de telling op de gsm kan geen andere plaats in de database aanwijzen.
 
 Eén kleine aanpassing, geen veiligheidsprobleem: de oude telling zonder datum heeft in de app een id dat geen echte telling kan hebben (`_legacy`). Zo kan een telling met het id `legacy`, aangemaakt buiten de app om, het overzicht niet meer verwarren.
+
+## Veiligheidscontrole na mijlpaal 9 (09/12/2026)
+
+Geen kwetsbaarheden. Nagekeken: alles wat jagers zelf intypen (beschrijvingen van velden, namen van tellingen, de titel van de afdruk) komt als gewone tekst op de pagina, nooit als code. De kleur van een tekening is volgens de regels altijd een kleurcode (#RRGGBB) en het type van een pin een van de vier vaste types, dus daarlangs kan niets binnensluipen. De afdruk toont alleen wat elk lid al mag lezen, en de pdf maakt de browser zelf: er gaat niets naar een andere server. Afdrukken schrijft niets in de database.
 
 ## Open vragen
 
