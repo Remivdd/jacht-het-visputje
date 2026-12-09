@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  countTotals, countedTerritories, entryId, groupEntries, isOpen, sortCounts, isoDate, formatDate, countName, parseDateInput,
+  LEGACY_COUNT, countTotals, countedTerritories, entryId, groupEntries, isOpen, sortCounts, isoDate, formatDate, countName, parseDateInput,
 } from '../../js/counts.js';
 import { TEXT } from '../../js/texts.js';
 
@@ -76,4 +76,9 @@ test('CNT_05_counts_AnEmptyNameBecomesTellingAndTheDate', () => {
   assert.equal(countName('', '2026-03-14'), 'Telling 14/03/2026');
   assert.equal(countName('   ', '2026-03-14'), 'Telling 14/03/2026');
   assert.equal(countName('x'.repeat(100), '2026-03-14').length, 80);
+});
+
+test('CNT_09_counts_TheOldCountCanNeverBeARealCount', () => {
+  // Same pattern as isCountId in firestore.rules.
+  assert.equal(/^[A-Za-z0-9]{1,40}$/.test(LEGACY_COUNT), false);
 });

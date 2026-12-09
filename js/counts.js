@@ -2,8 +2,11 @@
 import { SPECIES } from './config.js';
 import { countOf, hasCounts } from './geometry.js';
 
-/** The counts stored on the fields themselves, without a date (CNT-09). */
-export const LEGACY_COUNT = 'legacy';
+/**
+ * The counts stored on the fields themselves, without a date (CNT-09). The underscore
+ * keeps it apart from real counts: the rules only allow letters and digits in their ids.
+ */
+export const LEGACY_COUNT = '_legacy';
 
 /**
  * Totals per species over the counted fields, and how many fields have a count.

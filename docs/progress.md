@@ -11,6 +11,7 @@
 | Veiligheidscontrole 3 | klaar | Geen kwetsbaarheden; twee kleine verstevigingen |
 | 7. Traques en tellingen tonen | klaar, online sinds 09/12/2026 | Zie hieronder |
 | 8. Tellingen per datum | klaar, te reviewen; **regels plakken door Remi** | Zie hieronder |
+| Veiligheidscontrole 8 | klaar | Geen kwetsbaarheden; één kleine aanpassing |
 | 9. Afdrukken naar pdf | niet gestart | Volgende |
 | 4. Gegevens veilig | niet gestart | Na 7 tot 9, op vraag van Remi |
 | 5. Offline app | niet gestart | |
@@ -183,6 +184,12 @@ Bewust zo gelaten, voor later:
 - Welke telling een toestel telt, staat op dat toestel (localStorage), niet in de database. Afmelden wist het.
 - Een lege naam wordt "Telling" met de datum. Naam en datum aanpassen na het starten kan niet; een telling verwijderen ook niet, tot de prullenbak er is.
 - Opnieuw openen mag alleen de beheerder, zodat een afgesloten telling niet ongemerkt verandert.
+
+## Veiligheidscontrole na mijlpaal 8 (09/12/2026)
+
+Geen kwetsbaarheden. Nagekeken: wie een telling mag starten, afsluiten en opnieuw openen; tellen alleen in een bestaande, open telling en nooit in een andere telling of een ander veld dan het id zegt; niemand verwijdert; namen van tellingen komen overal als gewone tekst op het scherm; het nummer van de telling op de gsm kan geen andere plaats in de database aanwijzen.
+
+Eén kleine aanpassing, geen veiligheidsprobleem: de oude telling zonder datum heeft in de app een id dat geen echte telling kan hebben (`_legacy`). Zo kan een telling met het id `legacy`, aangemaakt buiten de app om, het overzicht niet meer verwarren.
 
 ## Open vragen
 
