@@ -36,6 +36,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'water', 'w1'), { notes: 'Vijver' });
     await setDoc(doc(db, 'pins', 'p1'), { type: 'hoogzit', desc: 'Hoogzit', x: 6000, y: 8400, createdAt: NOW });
     await setDoc(doc(db, 'drawings', 'd1'), { type: 'dot', points: [{ x: 6100, y: 8500 }], color: '#16a34a', createdAt: NOW });
+    await setDoc(doc(db, 'counts', 'c1'), { name: 'Voorjaarstelling', date: '2026-03-14', status: 'open', createdAt: NOW, createdBy: 'bewerkerUid' });
+    await setDoc(doc(db, 'counts', 'c0'), { name: 'Najaar', date: '2025-10-04', status: 'closed', createdAt: NOW, createdBy: 'bewerkerUid', closedAt: NOW, closedBy: 'bewerkerUid' });
+    await setDoc(doc(db, 'countEntries', 'c0_v11'), { count: 'c0', field: 'v11', hazen: 4, updatedAt: NOW, updatedBy: 'bewerkerUid' });
   });
 });
 
@@ -52,7 +55,7 @@ const newArrow = (uid, extra = {}) => ({
 
 test('AUTH_01_rules_NobodyWithoutAnAccountCanReadOrWrite', async () => {
   const db = as(null);
-  for (const name of ['fields', 'water', 'pins', 'drawings', 'members']) {
+  for (const name of ['fields', 'water', 'pins', 'drawings', 'members', 'counts', 'countEntries']) {
     await assertFails(getDocs(collection(db, name)));
   }
   await assertFails(setDoc(doc(db, 'fields', 'v11'), { notes: 'x' }, { merge: true }));
@@ -61,7 +64,7 @@ test('AUTH_01_rules_NobodyWithoutAnAccountCanReadOrWrite', async () => {
 
 test('AUTH_01_rules_AnAccountWithoutMembershipCanReadNothing', async () => {
   const db = as('strangerUid');
-  for (const name of ['fields', 'water', 'pins', 'drawings']) {
+  for (const name of ['fields', 'water', 'pins', 'drawings', 'counts', 'countEntries']) {
     await assertFails(getDocs(collection(db, name)));
   }
   await assertFails(getDoc(doc(db, 'members', 'lidUid')));
@@ -75,7 +78,7 @@ test('AUTH_01_rules_UnknownCollectionsAreClosedEvenForTheAdministrator', async (
 
 test('AUTH_03_rules_EveryMemberCanReadTheSharedData', async () => {
   const db = as('lidUid');
-  for (const name of ['fields', 'water', 'pins', 'drawings']) {
+  for (const name of ['fields', 'water', 'pins', 'drawings', 'counts', 'countEntries']) {
     await assertSucceeds(getDocs(collection(db, name)));
   }
 });
@@ -117,6 +120,68 @@ test('CNT_04_rules_BewerkerCountsWithIncrementsAndNeverBelowZero', async () => {
   await assertFails(setDoc(doc(db, 'fields', 'v11'), { fazanten: '3', ...stamp('bewerkerUid') }, { merge: true }));
   const after = (await getDoc(doc(db, 'fields', 'v11'))).data();
   if (after.hazen !== 3 || after.patrijzen !== 0) throw new Error('unexpected counts ' + JSON.stringify(after));
+});
+
+const newCount = (uid, extra = {}) => ({ name: 'Telling 09/12/2026', date: '2026-12-09', status: 'open', createdAt: NOW, createdBy: uid, ...extra });
+const entry = (uid, countId, field, counts) => setDoc(
+  doc(as(uid), 'countEntries', countId + '_' + field),
+  { count: countId, field, ...counts, ...stamp(uid) },
+  { merge: true },
+);
+
+test('CNT_05_rules_BewerkerStartsACountWithANameAndADate', async () => {
+  const db = as('bewerkerUid');
+  await assertSucceeds(setDoc(doc(db, 'counts', 'nieuw1'), newCount('bewerkerUid')));
+  await assertSucceeds(addDoc(collection(db, 'counts'), newCount('bewerkerUid', { name: 'Patrijs voorjaar' })));
+  for (const wrong of [
+    { date: '09/12/2026' }, { date: 20261209 }, { name: '' }, { name: 'x'.repeat(81) },
+    { status: 'closed' }, { createdBy: 'lidUid' }, { extra: 1 },
+  ]) await assertFails(setDoc(doc(db, 'counts', 'nieuw2'), newCount('bewerkerUid', wrong)));
+  await assertFails(setDoc(doc(db, 'counts', 'bad_id'), newCount('bewerkerUid')));
+  await assertFails(setDoc(doc(as('lidUid'), 'counts', 'nieuw3'), newCount('lidUid')));
+  // A count cannot be overwritten by starting it again.
+  await assertFails(setDoc(doc(db, 'counts', 'c1'), newCount('bewerkerUid')));
+});
+
+test('CNT_06_rules_CountingOnlyWhileTheCountIsOpen', async () => {
+  await assertSucceeds(entry('bewerkerUid', 'c1', 'v11', { hazen: increment(1) }));
+  await assertSucceeds(entry('beheerderUid', 'c1', 'v11', { hazen: increment(2), patrijzen: increment(1) }));
+  await assertSucceeds(entry('bewerkerUid', 'c1', 'v11', { patrijzen: increment(-1) }));
+  // Never below zero, also on a field nobody counted yet (CNT-01).
+  await assertFails(entry('bewerkerUid', 'c1', 'v11', { patrijzen: increment(-1) }));
+  await assertFails(entry('bewerkerUid', 'c1', 'v12', { fazanten: increment(-1) }));
+  // A closed count, a count that does not exist, a wrong field, a mismatched id.
+  await assertFails(entry('bewerkerUid', 'c0', 'v11', { hazen: increment(1) }));
+  await assertFails(entry('bewerkerUid', 'zzz', 'v11', { hazen: increment(1) }));
+  await assertFails(entry('bewerkerUid', 'c1', 'w1', { hazen: increment(1) }));
+  const db = as('bewerkerUid');
+  await assertFails(setDoc(doc(db, 'countEntries', 'c1_v12'), { count: 'c1', field: 'v11', hazen: 1, ...stamp('bewerkerUid') }));
+  await assertFails(setDoc(doc(db, 'countEntries', 'c1_v12'), { count: 'c1', field: 'v12', hazen: 1, notes: 'x', ...stamp('bewerkerUid') }));
+  await assertFails(setDoc(doc(db, 'countEntries', 'c1_v12'), { count: 'c1', field: 'v12', hazen: 1 }));
+  // Only editors count.
+  await assertFails(entry('lidUid', 'c1', 'v11', { hazen: increment(1) }));
+  const after = (await getDoc(doc(db, 'countEntries', 'c1_v11'))).data();
+  if (after.hazen !== 3 || after.patrijzen !== 0) throw new Error('unexpected entry ' + JSON.stringify(after));
+});
+
+test('CNT_08_rules_EditorsCloseACountOnlyTheAdministratorOpensItAgain', async () => {
+  const close = (uid, extra = {}) => updateDoc(doc(as(uid), 'counts', 'c1'), {
+    status: 'closed', closedAt: NOW, closedBy: uid, ...stamp(uid), ...extra,
+  });
+  await assertFails(close('lidUid'));
+  await assertFails(close('bewerkerUid', { closedBy: 'lidUid' }));
+  await assertFails(close('bewerkerUid', { name: 'Andere naam' }));
+  await assertFails(close('bewerkerUid', { date: '2026-03-15' }));
+  await assertSucceeds(close('bewerkerUid'));
+  // Closed stays closed for a bewerker, also when "closing" it again.
+  await assertFails(close('bewerkerUid'));
+  const reopen = (uid) => updateDoc(doc(as(uid), 'counts', 'c1'), { status: 'open', ...stamp(uid) });
+  await assertFails(reopen('bewerkerUid'));
+  await assertSucceeds(reopen('beheerderUid'));
+  await assertSucceeds(entry('bewerkerUid', 'c1', 'v11', { hazen: increment(1) }));
+  // Nobody deletes counts or what was counted in them through the app.
+  await assertFails(deleteDoc(doc(as('beheerderUid'), 'counts', 'c0')));
+  await assertFails(deleteDoc(doc(as('beheerderUid'), 'countEntries', 'c0_v11')));
 });
 
 test('DAT_03_rules_OlderDocumentsWithOtherKeysStayEditable', async () => {

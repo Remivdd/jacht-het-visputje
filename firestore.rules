@@ -5,7 +5,7 @@ rules_version = '2';
 // Default deny: only what is allowed below is possible. Roles are in members/{uid}:
 //   lid        read everything, write field and pond notes
 //   bewerker   also counts, traque numbers, pins and drawings
-//   beheerder  also members, and deleting fields and pond notes
+//   beheerder  also members, reopening a closed count, and deleting fields and pond notes
 //
 // Tested in tests/rules/ against the Firestore emulator (npm run test:rules).
 // Only Remi deploys them: npx firebase-tools deploy --only firestore:rules
@@ -86,6 +86,22 @@ service cloud.firestore {
       return value == null || (value is int && value >= 1 && value <= 99);
     }
 
+    // A count date as the app stores it: 2026-12-09 (sorts by date).
+    function isDate(value) {
+      return value is string && value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
+
+    // Ids that Firestore generates, as the app uses them for counts.
+    function isCountId(value) {
+      return value is string && value.matches('[A-Za-z0-9]{1,40}');
+    }
+
+    // Counting in a count is only possible while it is open (CNT-06).
+    function isOpenCount(countId) {
+      let path = /databases/$(database)/documents/counts/$(countId);
+      return exists(path) && get(path).data.status == 'open';
+    }
+
     function isPinType(value) {
       return value in ['opmerking', 'voederton', 'hoogzit', 'gevaar'];
     }
@@ -117,6 +133,48 @@ service cloud.firestore {
         // Members without edit rights may only change the description.
         && (isEditor() || changedKeys().hasOnly(['notes', 'updatedAt', 'updatedBy']));
       allow delete: if isAdmin();
+    }
+
+    // A count with a date (CNT-05 to CNT-08). It stays open until someone closes it;
+    // only the administrator can open it again, for a count closed by mistake.
+    match /counts/{countId} {
+      allow read: if isMember();
+      allow create: if isEditor()
+        && isCountId(countId)
+        && incoming().keys().hasOnly(['name', 'date', 'status', 'createdAt', 'createdBy'])
+        && incoming().keys().hasAll(['name', 'date', 'status', 'createdBy'])
+        && isText(incoming().name, 80) && incoming().name.size() > 0
+        && isDate(incoming().date)
+        && incoming().status == 'open'
+        && (!('createdAt' in incoming()) || isText(incoming().createdAt, 40))
+        && incoming().createdBy == request.auth.uid;
+      allow update: if isStamped() && (
+        // Closing: name and date stay as they were.
+        (isEditor()
+          && resource.data.status == 'open' && incoming().status == 'closed'
+          && changedKeys().hasOnly(['status', 'closedAt', 'closedBy', 'updatedAt', 'updatedBy'])
+          && incoming().closedBy == request.auth.uid && isText(incoming().closedAt, 40))
+        // Opening again.
+        || (isAdmin()
+          && resource.data.status == 'closed' && incoming().status == 'open'
+          && changedKeys().hasOnly(['status', 'updatedAt', 'updatedBy'])));
+      // Deleting a count comes with the recycle bin (milestone 4, DAT-01).
+    }
+
+    // What was counted on one field in one count: counts/{count} and fields/{field}
+    // together, in the id "{count}_{field}". Increments, so two phones add up (CNT-04).
+    match /countEntries/{entryId} {
+      allow read: if isMember();
+      allow create, update: if isEditor()
+        && isCountId(incoming().count)
+        && incoming().field is string && incoming().field.matches('v[0-9]{1,5}')
+        && entryId == incoming().count + '_' + incoming().field
+        && changedKeys().hasOnly(['count', 'field', 'hazen', 'patrijzen', 'fazanten', 'updatedAt', 'updatedBy'])
+        && (!changes('hazen') || isCount(incoming().hazen))
+        && (!changes('patrijzen') || isCount(incoming().patrijzen))
+        && (!changes('fazanten') || isCount(incoming().fazanten))
+        && isStamped()
+        && isOpenCount(incoming().count);
     }
 
     match /water/{waterId} {
