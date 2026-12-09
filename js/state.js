@@ -13,6 +13,8 @@ export const state = {
   pins: [],
   drawings: [],
   waterNotes: {},
+  // The count on the map (CNT-03, CNT-07): null for none, the default.
+  shownCount: null,
   // Local only
   lastGeo: null,
   // Role of the signed-in member (members/{uid}): lid | bewerker | beheerder

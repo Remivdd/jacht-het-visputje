@@ -7,8 +7,10 @@ import { subscribe } from './store.js';
 import { toast } from './toast.js';
 import { setMode } from './mode.js';
 import {
-  renderWorld, renderBadges, renderPins, renderDrawings, refreshFieldOutlines,
+  renderWorld, renderBadges, renderPins, renderDrawings, refreshFieldOutlines, renderTraques,
 } from './map-render.js';
+import { DRAW_COLORS } from './config.js';
+import { traqueTextColor } from './traques.js';
 import { initMapView, fitToViewport, buildTerritoryTabs } from './map-view.js';
 import { handleTap } from './tap.js';
 import { initPopover, hidePopover } from './popover.js';
@@ -19,6 +21,7 @@ import { initPins } from './pins.js';
 import { initDrawings, cancelArrowPoint, closeDrawToolbar } from './drawings.js';
 import { initGeo, showBanner } from './geo.js';
 import { initSyncChip, updateSyncStatus } from './sync-chip.js';
+import { initCountsPanel, renderCountsList } from './counts-panel.js';
 
 let syncing = false;
 
@@ -39,7 +42,9 @@ function startSync() {
     onFields(map) {
       state.fieldsData = map;
       refreshFieldOutlines();
+      renderTraques();
       renderBadges();
+      renderCountsList();
       if (state.selectedFieldId) fillSheetFromData(state.selectedFieldId);
     },
     onPins(list) {
@@ -78,7 +83,23 @@ async function boot() {
   initSheet();
   initPins();
   initDrawings();
-  $('#infoToggle').onclick = () => $('#infoPanel').classList.toggle('show');
+  $('#infoToggle').onclick = () => {
+    if ($('#infoPanel').classList.toggle('show')) $('#countsPanel').classList.remove('show');
+  };
+  initCountsPanel({
+    changed() {
+      refreshFieldOutlines();
+      renderBadges();
+    },
+  });
+  DRAW_COLORS.forEach((color, i) => {
+    const dot = document.createElement('span');
+    dot.className = 'legend-traque';
+    dot.style.background = color;
+    dot.style.color = traqueTextColor(color);
+    dot.textContent = String(i + 1);
+    $('#legendTraques').append(dot);
+  });
   initGeo();
 
   buildTerritoryTabs();

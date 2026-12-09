@@ -23,9 +23,25 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 
 - **CNT-01** Per veld een aantal hazen, patrijzen en fazanten, aan te passen met + en −. Nooit onder 0.
 - **CNT-02** Een telling aanpassen vraagt bewerkrecht.
-- **CNT-03** Op de kaart staat per soort een gekleurd bolletje met het aantal. Een veld met een telling krijgt een oranje rand.
+- **CNT-03** Op de kaart staat per soort een gekleurd bolletje met het aantal. Een veld met een telling krijgt een oranje rand. *Gewijzigd (09/12/2026): standaard staan er geen tellingen op de kaart, dat is te druk. Een telling verschijnt pas als je ze kiest in het overzicht van de tellingen (CNT-07). Naast elk aantal staat een klein haasje, patrijsje of fazantje.*
 - **CNT-04** Twee jagers die tegelijk op hetzelfde veld tellen, verliezen geen tellingen. *Gedaan in mijlpaal 2.* Verlagen twee jagers op hetzelfde moment een telling van 1, dan weigert de database de tweede (sinds mijlpaal 3): de telling blijft 0 en die jager krijgt een melding.
-- **CNT-05** Tellingen per seizoen of per teldatum bijhouden, zodat je jaren kunt vergelijken. **(open)**
+- **CNT-05** Tellingen per teldatum bijhouden, zodat je jaren kunt vergelijken. **(nieuw, beslist 09/12/2026)** Je start een telling met een datum (standaard vandaag) en een naam, en telt dan per veld. Meerdere jagers tellen tegelijk in dezelfde telling.
+- **CNT-06** Een telling blijft open tot iemand ze afsluit. Valt een gsm uit of stop je even, dan tel je later verder in dezelfde telling, ook op een ander toestel. **(nieuw)**
+- **CNT-07** Een apart overzicht toont alle tellingen: de open eerst, dan per datum, met de totalen per soort, die meelopen terwijl er geteld wordt. Een telling aantikken toont ze op de kaart; nog eens tikken verbergt ze. **(nieuw)**
+- **CNT-08** Bij het afsluiten toont de app het eindtotaal van die dag per soort, met de regio waar geteld werd: de jachtgebieden en het aantal velden. **(nieuw)**
+- **CNT-09** De tellingen van voor CNT-05 (zonder datum) blijven bewaard en zichtbaar als "oude telling zonder datum". Omzetten gebeurt alleen na een back-up en met akkoord (DAT-03). **(nieuw)**
+
+## Traques (TRQ)
+
+- **TRQ-01** Een bewerker geeft een veld in het veldpaneel een traquenummer van 1 tot 99, of haalt het weg. Velden met hetzelfde nummer vormen samen één traque. Het nummer geeft de volgorde waarin bejaagd wordt. **(nieuw)**
+- **TRQ-02** Elke traque krijgt een van de vier tekenkleuren, volgens het nummer: 1 rood, 2 blauw, 3 groen, 4 geel, 5 opnieuw rood, enzovoort. Op de kaart krijgen de velden van een traque een rand en een lichte vulling in die kleur, en staat het nummer één keer in een rondje van die kleur. **(nieuw)**
+- **TRQ-03** Tekenen vanuit het veldpaneel van een veld met een traque kiest meteen de kleur van die traque, zodat de pijlen bij de traque passen. **(nieuw)**
+- **TRQ-04** Iedereen ziet de traques. Nummers geven of weghalen vraagt bewerkrecht. **(nieuw)**
+
+## Afdrukken (PRT)
+
+- **PRT-01** Met "Afdrukken" kies je velden, of in één keer een hele traque, en maakt de app een pagina om af te drukken of als pdf te bewaren. **(nieuw)**
+- **PRT-02** Op de pagina: de luchtfoto uitgesneden rond de gekozen velden, de traquenummers en -kleuren, pijlen, bolletjes en pinnen, de datum, en per traque de velden met gewas en beschrijving. Tellingen kun je mee afdrukken of weglaten. **(nieuw)**
 
 ## Pinnen (PIN)
 

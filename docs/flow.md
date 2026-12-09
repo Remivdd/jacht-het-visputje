@@ -47,6 +47,13 @@ Wijzigingen wachten nooit op de server: ze staan meteen in beeld en in de lokale
 4. Met bewerkrecht: + of − past het aantal meteen aan op het scherm en verhoogt of verlaagt het in de database met een atomaire bewerking (CNT-04). Nooit onder 0.
 5. Mislukt het opslaan, dan zet de app het getal terug en meldt dat (SYN-03). Offline blijft de wijziging bewaard en gaat ze later door.
 
+### 2.2b Traques
+
+1. Tik op een veld: het veldpaneel opent, met het traquenummer (of "geen").
+2. Met bewerkrecht: vul een nummer van 1 tot 99 in, of maak het vak leeg. Het wordt meteen bewaard.
+3. Op de kaart krijgen alle velden met dat nummer de kleur van de traque, en staat het nummer één keer in een rondje.
+4. "Tekenen" vanuit dat veldpaneel kiest de kleur van de traque.
+
 ### 2.3 Pin plaatsen
 
 1. Tik op de pinknop (bewerkrecht nodig), dan op de kaart.
@@ -85,7 +92,7 @@ Bestaande collecties blijven (DAT-03). Velden met **(nieuw)** komen erbij; besta
 
 | Collectie | Document-id | Velden |
 |---|---|---|
-| `fields` | veld-id uit de kaart (`v1`...) | `hazen`, `patrijzen`, `fazanten` (getal), `notes` (tekst), `updatedAt`, `updatedBy` **(nieuw)** |
+| `fields` | veld-id uit de kaart (`v1`...) | `hazen`, `patrijzen`, `fazanten` (getal), `notes` (tekst), `traque` (geheel getal 1 tot 99, of leeg) **(nieuw)**, `updatedAt`, `updatedBy` **(nieuw)** |
 | `pins` | automatisch | `type`, `desc`, `x`, `y`, `createdAt`, `createdBy` **(nieuw)**, `deletedAt` **(nieuw)** |
 | `drawings` | automatisch | `type` (`arrow`, `dot`), `points` (lijst van `{x, y}`), `color`, `createdAt`, `createdBy` **(nieuw)**, `deletedAt` **(nieuw)** |
 | `water` | vijver-id uit de kaart (`w1`...) | `notes`, `updatedAt` **(nieuw)**, `updatedBy` **(nieuw)** |

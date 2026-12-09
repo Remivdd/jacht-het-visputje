@@ -5,6 +5,13 @@ import { WORLD } from './world-data.js';
 import { state } from './state.js';
 import { SPECIES, SPECIES_COLORS, PIN_COLOR, PIN_TYPES } from './config.js';
 import { hasCounts, countOf, arrowHead, badgeOffsets } from './geometry.js';
+import { traqueOf, traqueColor, traqueTextColor, traqueGroups } from './traques.js';
+import { LEGACY_COUNT } from './counts.js';
+
+/** The counts of the count chosen in the overview, by field id; null when none is shown. */
+function shownCounts() {
+  return state.shownCount === LEGACY_COUNT ? state.fieldsData : null;
+}
 
 function imageLayer(tiles) {
   const g = svgEl('g');
@@ -62,6 +69,7 @@ export function renderWorld() {
   svg.appendChild(fieldsG);
 
   // Dynamic layers, filled by the render functions below. Order = drawing order.
+  svg.appendChild(svgEl('g', { id: 'traqueG' }));
   svg.appendChild(svgEl('g', { id: 'badgesG' }));
   svg.appendChild(svgEl('g', { id: 'pinsG' }));
   svg.appendChild(svgEl('g', { id: 'drawG' }));
@@ -72,28 +80,66 @@ export function renderWorld() {
   worldEl.appendChild(svg);
 }
 
-/** Marks fields that have a count with an orange outline. */
+/**
+ * Colours the fields of a traque (TRQ-02). While a count is shown, fields with a count get
+ * an orange outline (CNT-03).
+ */
 export function refreshFieldOutlines() {
+  const counts = shownCounts();
   document.querySelectorAll('.field-shape').forEach((p) => {
     const fd = state.fieldsData[p.dataset.id];
-    p.classList.toggle('has-data', !!(fd && hasCounts(fd)));
+    p.classList.toggle('has-data', !!(counts && hasCounts(counts[p.dataset.id])));
+    const color = traqueColor(traqueOf(fd));
+    p.classList.toggle('in-traque', color !== null);
+    if (color) p.style.setProperty('--traque', color);
+    else p.style.removeProperty('--traque');
   });
 }
 
-/** One coloured badge per counted species, centred on the field (CNT-03). */
+/** The number of each traque once, in a circle of its colour, on its largest field. */
+export function renderTraques() {
+  const g = document.getElementById('traqueG');
+  if (!g) return;
+  g.innerHTML = '';
+  traqueGroups(WORLD.fields, state.fieldsData).forEach((t) => {
+    const grp = svgEl('g', { class: 'traque-badge', transform: 'translate(' + t.label.x + ',' + t.label.y + ')' });
+    grp.dataset.traque = t.number;
+    grp.appendChild(svgEl('circle', { r: 30, class: 'traque-circle', fill: t.color }));
+    const text = svgEl('text', { class: 'traque-text', 'font-size': '30', fill: traqueTextColor(t.color) });
+    text.textContent = t.number;
+    grp.appendChild(text);
+    g.appendChild(grp);
+  });
+}
+
+const SPECIES_ICONS = { hazen: 'ico-haas', patrijzen: 'ico-patrijs', fazanten: 'ico-fasant' };
+
+/**
+ * For the count that is shown (CNT-03): per counted species a small label with a hare,
+ * partridge or pheasant and the number, centred on the field, or just below the traque
+ * number when that sits on the same field. Nothing when no count is shown.
+ */
 export function renderBadges() {
   const g = document.getElementById('badgesG');
   if (!g) return;
   g.innerHTML = '';
+  const counts = shownCounts();
+  if (!counts) return;
+  const traqueLabels = new Set(traqueGroups(WORLD.fields, state.fieldsData).map((t) => t.label.id));
   WORLD.fields.forEach((f) => {
-    const d = state.fieldsData[f.id];
+    const d = counts[f.id];
     if (!d || !hasCounts(d)) return;
     const present = SPECIES.filter((k) => countOf(d, k) > 0);
-    const offsets = badgeOffsets(present.length, 42);
+    const offsets = badgeOffsets(present.length, 64);
+    const y = f.cy + (traqueLabels.has(f.id) ? 50 : 0);
     present.forEach((k, i) => {
-      const grp = svgEl('g', { transform: 'translate(' + (f.cx + offsets[i]) + ',' + f.cy + ')' });
-      grp.appendChild(svgEl('circle', { r: 20, class: 'badge-circle', fill: SPECIES_COLORS[k] }));
-      const t = svgEl('text', { class: 'badge-text', 'font-size': '20' });
+      const grp = svgEl('g', { class: 'count-badge', transform: 'translate(' + (f.cx + offsets[i]) + ',' + y + ')' });
+      grp.dataset.species = k;
+      grp.appendChild(svgEl('rect', { x: -29, y: -16, width: 58, height: 32, rx: 16, class: 'badge-circle', fill: SPECIES_COLORS[k] }));
+      const icon = svgEl('use', { x: -25, y: -10, width: 20, height: 20, fill: '#fff' });
+      setHref(icon, '#' + SPECIES_ICONS[k]);
+      grp.appendChild(icon);
+      const t = svgEl('text', { class: 'badge-text', 'font-size': '19', x: 10 });
       t.textContent = countOf(d, k);
       grp.appendChild(t);
       g.appendChild(grp);

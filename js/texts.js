@@ -58,6 +58,16 @@ export const TEXT = {
   dot: 'Bolletje',
   arrowTapEnd: 'Tik nu op het eindpunt van de pijl',
 
+  traqueInvalid: 'Kies een traquenummer van 1 tot 99, of maak het vak leeg.',
+  traqueSaved: (n) => (n === null ? 'Veld zit in geen traque meer' : 'Veld zit in traque ' + n),
+
+  // Overview of the counts (CNT-07).
+  legacyCountName: 'Huidige telling (zonder datum)',
+  countFields: (n) => (n === 1 ? '1 veld' : n + ' velden'),
+  countsEmpty: 'Nog geen tellingen.',
+  countShown: 'Op de kaart. Tik om te verbergen.',
+  countTapToShow: 'Tik om op de kaart te tonen.',
+
   pond: 'Vijver',
   pondPlaceholder: 'bv. naam, diepte, opmerkingen...',
 

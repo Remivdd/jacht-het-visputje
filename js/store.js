@@ -87,6 +87,11 @@ export function saveFieldNotes(fieldId, notes) {
   return track(setDoc(doc(db, 'fields', fieldId), { notes, ...stamp() }, { merge: true }));
 }
 
+/** Traque number 1 to 99, or null to take the field out of its traque (TRQ-01). */
+export function saveFieldTraque(fieldId, traque) {
+  return track(setDoc(doc(db, 'fields', fieldId), { traque, ...stamp() }, { merge: true }));
+}
+
 export function saveWaterNotes(waterId, notes) {
   return track(setDoc(doc(db, 'water', waterId), { notes, ...stamp() }, { merge: true }));
 }

@@ -9,7 +9,10 @@
 | Veiligheidscontrole 1 en 2 | klaar | Geen kwetsbaarheden; één klein punt in `firebase.json` opgelost |
 | 3. Beveiliging | klaar, te reviewen; **uitrollen door Remi** | Zie hieronder, en de stappen in de README |
 | Veiligheidscontrole 3 | klaar | Geen kwetsbaarheden; twee kleine verstevigingen |
-| 4. Gegevens veilig | niet gestart | |
+| 7. Traques en tellingen tonen | klaar, te reviewen; **regels plakken door Remi** | Zie hieronder |
+| 8. Tellingen per datum | niet gestart | Volgende |
+| 9. Afdrukken naar pdf | niet gestart | |
+| 4. Gegevens veilig | niet gestart | Na 7 tot 9, op vraag van Remi |
 | 5. Offline app | niet gestart | |
 | 6. Open punten | niet gestart | |
 
@@ -122,6 +125,33 @@ Bewust zo gelaten, voor later:
 - `updatedAt` en `createdAt` zet het toestel, niet de server. Wie lid is, kan dus een andere tijd invullen; de naam (`updatedBy`) kan niet vervalst worden. Kan in mijlpaal 4 met de servertijd, wanneer de app toont wie wat wanneer deed.
 - Een beheerder kan een andere beheerder verwijderen; alleen zichzelf niet.
 - Afmelden terwijl de app nog in een ander tabblad open staat, laat de kopie op het toestel staan tot ook daar afgemeld is (stond al bij mijlpaal 2).
+
+## Mijlpaal 7: traques en tellingen tonen (09/12/2026)
+
+**Wat er veranderde**
+
+- Traquenummers (TRQ-01 tot TRQ-04). In het veldpaneel geeft een bewerker een veld een nummer van 1 tot 99, of maakt het vak leeg. Velden met hetzelfde nummer vormen één traque: rand en lichte vulling in de kleur van de traque, en het nummer één keer in een rondje op het grootste veld. Kleuren in volgorde van de pijlen: 1 rood, 2 blauw, 3 groen, 4 geel, dan opnieuw. Tekenen vanuit het veldpaneel kiest de kleur van de traque. Een lid ziet het nummer maar kan het niet wijzigen.
+- Tellingen staan niet meer standaard op de kaart (CNT-03). De knop "Tellingen" naast de legende opent een overzicht met per telling de regio, het aantal velden en de totalen per soort. Een telling aantikken toont ze op de kaart, nog eens tikken verbergt ze. Voorlopig is er één telling: de huidige, zonder datum.
+- Op de kaart staat naast elk aantal een klein haasje, patrijsje of fazantje. De drie silhouetten zijn opnieuw getekend, zodat ze klein herkenbaar zijn.
+- `firestore.rules`: het veld `traque` mag erbij, alleen voor bewerkers en de beheerder, alleen 1 tot 99 of leeg.
+- Opgelost: de kaart kon een stuk verschuiven als de browser een knop of tekstvak in beeld schoof, waarna elke tik naast de bedoelde plaats viel. In de browsertest tikte een pijl zo op de knoppen van de jachtgebieden.
+- De namen van de jachtgebieden zonder gedachtestreepje.
+
+**Hoe gecontroleerd**
+
+- 44 unit tests (nieuw: traquenummers en kleuren, totalen en regio van een telling) en 18 regeltests (nieuw: traquenummers geven en weghalen, wie dat mag).
+- De browsertest in drie standen zonder problemen; tegen de emulators met de echte regels 28 stappen. Nieuw: een ongeldig nummer wordt geweigerd, traque 2 is blauw, het nummer staat één keer per traque, tekenen start in de traquekleur, een lid kan het nummer niet wijzigen, geen tellingen op de kaart tot je er een kiest, het overzicht toont de totalen, het haasje staat naast het aantal hazen.
+
+**Eerst nakijken door een mens**
+
+- Eerst de nieuwe regels plakken en publiceren, dan pas samenvoegen. Anders weigert de database het traquenummer.
+- Op een gsm: zijn de nummers, kleuren en diertjes goed leesbaar in het veld?
+
+**Keuzes** (stopconditie: eenvoudigste veilige optie)
+
+- Een traque is een groep velden met hetzelfde nummer; de kleur volgt uit het nummer en wordt niet apart bewaard.
+- Traquenummers geven mag elke bewerker, net als tellen en tekenen.
+- Welke telling op de kaart staat, onthoudt de app niet: na het herladen staat er geen.
 
 ## Open vragen
 

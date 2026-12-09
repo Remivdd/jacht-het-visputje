@@ -63,7 +63,8 @@ function serve(root) {
 const FIELD = { id: 'v11', x: 6170, y: 8579 };
 const POND = { id: 'w1', x: 6015, y: 9925 };
 const SEED = {
-  fields: { v11: { hazen: 2, patrijzen: 1, fazanten: 0, notes: 'Testveld' } },
+  // v304 and v242 form traque 1 (TRQ-01); the number shows once, on the larger field.
+  fields: { v11: { hazen: 2, patrijzen: 1, fazanten: 0, notes: 'Testveld' }, v304: { traque: 1 }, v242: { traque: 1 } },
   pins: { p1: { type: 'hoogzit', desc: 'Hoogzit noord', x: FIELD.x + 160, y: FIELD.y - 120, createdAt: '2026-09-20T10:00:00.000Z' } },
   drawings: {
     d1: { type: 'arrow', points: [{ x: FIELD.x - 300, y: FIELD.y + 200 }, { x: FIELD.x - 80, y: FIELD.y + 60 }], color: '#2563eb', createdAt: '2026-09-20T10:00:00.000Z' },
@@ -92,7 +93,10 @@ function seedWithMembers() {
 function expectedDb() {
   const b = USERS.bewerker.uid;
   return {
-    fields: { v11: { hazen: 3, patrijzen: 0, fazanten: 1, notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.lid.uid } },
+    fields: {
+      v11: { hazen: 3, patrijzen: 0, fazanten: 1, traque: 2, notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.lid.uid },
+      v304: { traque: 1 },
+    },
     pins: [{ type: 'gevaar', desc: 'Prikkeldraad <laag>', createdBy: b }],
     drawings: [
       { type: 'arrow', color: '#2563eb' },
@@ -379,6 +383,9 @@ async function main() {
     await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
     await settle(300);
     await shot('ingezoomd');
+    // CNT-03: no counts on the map until one is chosen in the overview.
+    const badgeCount = () => page.$$eval('#badgesG .count-badge', (n) => n.length);
+    check(await badgeCount() === 0, 'no counts on the map by default (CNT-03)');
 
     // MAP-06: the map stays where it is when the screen gets smaller (keyboard opens).
     const before = await toScreen(FIELD.x, FIELD.y);
@@ -416,6 +423,22 @@ async function main() {
     await page.type('#fieldNotes', ' geoogst');
     await page.waitForTimeout(800);
     check(await page.inputValue('#fieldNotes') === 'Testveld, maïs geoogst', 'typed description kept during sync (L7)');
+
+    // TRQ-01, TRQ-02: a traque number for the field; the map shows it in the traque colour.
+    check(await text('#traqueG [data-traque="1"] text') === '1', 'seeded traque 1 on the map, once');
+    check((await page.$$('#traqueG .traque-badge')).length === 1, 'one number per traque');
+    await page.fill('#traqueInput', '0');
+    await page.press('#traqueInput', 'Enter');
+    await waitForText('#toast', /1 tot 99/);
+    check(await page.inputValue('#traqueInput') === '', 'an invalid traque number is not kept');
+    await page.fill('#traqueInput', '2');
+    await page.press('#traqueInput', 'Enter');
+    await waitForText('#toast', /traque 2/);
+    await page.waitForTimeout(400);
+    check(await text('#traqueG [data-traque="2"] text') === '2', 'traque 2 on the map');
+    check(await page.getAttribute('#traqueG [data-traque="2"] circle', 'fill') === '#2563eb', 'traque 2 is blue');
+    check(await page.$eval('.field-shape[data-id="v11"]', (p) => p.classList.contains('in-traque')), 'field coloured as its traque');
+    await shot('traque');
     await page.click('#sheetClose');
     await page.waitForTimeout(400);
     await shot('paneel-dicht');
@@ -434,6 +457,16 @@ async function main() {
     check(await text('#pinDescView') === 'Prikkeldraad <laag>', 'pin description shown as plain text');
     await page.mouse.click(30, 700);
     await page.waitForTimeout(200);
+
+    // TRQ-03: drawing from a field in traque 2 starts in the colour of that traque.
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    await page.click('#sheetDrawBtn');
+    check(await page.$eval('.swatch.active', (s) => s.dataset.color) === '#2563eb', 'drawing from a traque field starts in its colour');
+    await page.click('#closeDraw');
+    // Playwright scrolls the map area to reach "Klaar" while the panel slides away; the app
+    // must put it back, or every later tap lands off.
+    check(await page.waitForFunction(() => document.querySelector('main').scrollTop === 0, null, { timeout: 2000 }).then(() => true, () => false), 'the map area never stays scrolled');
 
     await page.click('#fabDraw');
     const toolbar = await page.locator('#drawToolbar').boundingBox();
@@ -483,6 +516,31 @@ async function main() {
     await page.click('#waterNoteSave');
     await page.waitForTimeout(500);
     check(!(await page.isVisible('#popover')), 'pond popover closes after saving');
+
+    // CNT-07: the overview lists the count with its totals; tapping it shows it on the map.
+    check(await badgeCount() === 0, 'counting does not put counts on the map');
+    await page.click('#countsToggle');
+    const row = '#countsList .count-row[data-id="legacy"]';
+    await page.waitForSelector(row);
+    const total = (k) => text(row + ' .count-total[data-species="' + k + '"]');
+    check(await total('hazen') === '3' && await total('patrijzen') === '0' && await total('fazanten') === '1', 'overview shows the totals');
+    check(/Geluwe · 1 veld/.test(await text(row + ' .count-region')), 'overview shows where was counted: ' + await text(row + ' .count-region'));
+    await shot('tellingen');
+    await page.click(row);
+    await page.waitForTimeout(300);
+    check(!(await page.isVisible('#countsPanel')), 'overview closes when a count is chosen');
+    check(await badgeCount() === 2, 'the chosen count is on the map: hazen and fazanten');
+    check(await page.getAttribute('#badgesG .count-badge[data-species="hazen"] use', 'href') === '#ico-haas', 'a small hare next to the number of hazen');
+    check(await page.$eval('#countsToggle', (b) => b.classList.contains('active')), 'the button shows that a count is on the map');
+    await page.click('.tab[data-id="10200072"]');
+    await settle(800);
+    await focus(FIELD.x, FIELD.y, 1.2, { x: 195, y: 420 });
+    await settle(300);
+    await shot('telling-op-kaart');
+    await page.click('#countsToggle');
+    await page.click(row);
+    await page.waitForTimeout(300);
+    check(await badgeCount() === 0, 'tapping the count again hides it');
 
     await page.click('#infoToggle');
     await shot('legende');
@@ -549,6 +607,7 @@ async function main() {
     await tapWorld(FIELD.x, FIELD.y);
     await page.waitForTimeout(300);
     check(!(await page.isVisible('#sheetDrawBtn')), 'no draw button in the field panel for a lid');
+    check(await page.isDisabled('#traqueInput') && await page.inputValue('#traqueInput') === '2', 'a lid sees the traque number but cannot change it');
     await page.click('#sheetAnimalsBtn');
     check(await text('.stepper[data-field="hazen"] .val') === '3', 'a lid sees the counts');
     check(!(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]')), 'no counter buttons for a lid');
