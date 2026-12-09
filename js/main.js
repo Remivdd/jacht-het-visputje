@@ -25,6 +25,7 @@ import { initCountsPanel, renderCountsList } from './counts-panel.js';
 import { groupEntries } from './counts.js';
 import { loadActiveCount, dropClosedActiveCount } from './active-count.js';
 import { initPrint, refreshPrintBar } from './print.js';
+import { loadHiddenDays, renderDayToggles } from './traque-days.js';
 
 let syncing = false;
 
@@ -35,6 +36,14 @@ function leaveEditing() {
   if (state.mode !== 'print-select') setMode('view');
   closeDrawToolbar();
   hidePopover();
+}
+
+/** After a day was shown or hidden in the legend (TRQ-05). */
+function daysChanged() {
+  refreshFieldOutlines();
+  renderTraques();
+  renderBadges();
+  renderDrawings();
 }
 
 /** After counts or what was counted changed: the overview, the map and the open panel. */
@@ -57,6 +66,9 @@ function startSync() {
       refreshFieldOutlines();
       renderTraques();
       renderBadges();
+      // Arrows and dots belong to a traque by place and colour: they follow its fields.
+      renderDrawings();
+      renderDayToggles(daysChanged);
       renderCountsList();
       refreshPrintBar();
       if (state.selectedFieldId) fillSheetFromData(state.selectedFieldId);
@@ -121,6 +133,7 @@ async function boot() {
   // Counting goes on in the count of this phone after a restart (CNT-06), and shows it.
   loadActiveCount();
   state.shownCount = state.activeCountId;
+  loadHiddenDays();
   initCountsPanel({
     changed() {
       refreshFieldOutlines();
@@ -132,7 +145,7 @@ async function boot() {
     dot.className = 'legend-traque';
     dot.style.background = color;
     dot.style.color = traqueTextColor(color);
-    dot.textContent = String(i + 1);
+    dot.textContent = String.fromCharCode(65 + i);
     $('#legendTraques').append(dot);
   });
   initGeo();

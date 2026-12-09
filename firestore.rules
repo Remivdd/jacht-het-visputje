@@ -81,9 +81,12 @@ service cloud.firestore {
       return incoming().updatedBy == request.auth.uid && isText(incoming().updatedAt, 40);
     }
 
-    // Order in which fields are hunted (TRQ-01): 1 to 99, or empty.
+    // The traque of a field (TRQ-01): a day and a letter as text ("1A", "12C"), a day
+    // alone as a whole number from 1 to 99 (as before the letters), or empty.
     function isTraque(value) {
-      return value == null || (value is int && value >= 1 && value <= 99);
+      return value == null
+        || (value is int && value >= 1 && value <= 99)
+        || (value is string && value.matches('[1-9][0-9]?[A-Z]'));
     }
 
     // A count date as the app stores it: 2026-12-09 (sorts by date).

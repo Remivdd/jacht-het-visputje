@@ -619,7 +619,7 @@ body:not(.is-admin) .admin-only{display:none}
   position:absolute;left:12px;bottom:64px;z-index:20;
   background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);
   border-radius:14px;padding:16px 18px;font-size:14.5px;color:var(--ink);
-  display:none;max-width:280px;line-height:1.75;
+  display:none;max-width:280px;line-height:1.75;max-height:calc(100% - 90px);overflow-y:auto;
 }
 #infoPanel.show{display:block}
 #infoPanel h3{margin:0 0 8px;font-family:var(--font-display);font-size:17px;text-transform:uppercase;color:var(--accent-strong)}
@@ -628,9 +628,21 @@ body:not(.is-admin) .admin-only{display:none}
 .legend-icon{width:18px;height:18px;border-radius:50%;padding:2px;fill:#fff;flex:0 0 auto}
 .legend-traques{display:flex;gap:3px;flex:0 0 auto}
 .legend-traque{
-  width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  min-width:18px;height:18px;padding:0 4px;border-radius:9px;display:flex;align-items:center;justify-content:center;
   font-family:var(--font-mono);font-size:11px;font-weight:700;
 }
+/* showing or hiding the traques of a day (TRQ-05) */
+#infoPanel h3.legend-days-title{margin:14px 0 2px}
+#infoPanel .panel-hint[hidden]{display:none}
+.legend-days{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.day-toggle{
+  display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;
+  background:var(--surface-2);cursor:pointer;line-height:1.3;
+}
+.day-toggle input{width:18px;height:18px;margin:0;accent-color:var(--accent);flex:0 0 auto}
+.day-name{font-weight:600;min-width:46px}
+.day-chips{display:flex;flex-wrap:wrap;gap:3px}
+.day-toggle:has(input:not(:checked)) .day-chips{opacity:.35}
 
 .toast{
   position:absolute;top:12px;left:50%;transform:translateX(-50%);
@@ -652,7 +664,7 @@ body:not(.is-admin) .admin-only{display:none}
   #sheet{padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
 }
 
-/* ---------- printing (PRT-01, PRT-02) ---------- */
+/* ---------- printing (PRT-01 to PRT-03) ---------- */
 /* choosing the fields on the map */
 .field-shape.print-pick{
   fill:rgba(255,255,255,.32);
@@ -673,13 +685,15 @@ body.print-select #accountPanel{display:none}
 .print-bar[hidden]{display:none}
 .print-bar-title{font-family:var(--font-display);font-size:17px;font-weight:700;text-transform:uppercase;color:var(--accent-strong)}
 .print-bar .panel-hint[hidden]{display:none}
-.print-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.print-chips{display:flex;flex-direction:column;gap:6px;margin-top:6px;max-height:38vh;overflow-y:auto}
 .print-chips:empty{display:none}
+.print-day{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .print-chip{
   border:2px solid var(--chip);background:var(--surface);color:var(--ink);
   border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;
 }
 .print-chip[aria-pressed="true"]{background:var(--chip);color:var(--chip-ink)}
+.print-chip.day{--chip:var(--accent-strong);--chip-ink:#fff;border-radius:8px}
 .small-btn:disabled{opacity:.45;cursor:default}
 
 /* the pages, on screen: white sheets on a grey table, scaled to the screen */
@@ -720,6 +734,9 @@ body.print-select #accountPanel{display:none}
 .print-sub{font-size:8.5pt;color:#555a4b;margin-top:1.5mm}
 .print-date{font-size:12pt;font-weight:600;white-space:nowrap;text-align:right;color:#1c1f17}
 .print-mapbox{flex:0 0 auto;line-height:0}
+/* on the page of a traque the map takes the room the table leaves */
+.print-mapbox.grow{flex:1 1 0;min-height:0;overflow:hidden;margin-top:2mm}
+.print-traque-table{flex:0 0 auto;margin-top:2mm}
 .print-map{display:block}
 .print-number-text,.print-label-text,.print-badge-text{
   font-family:var(--font-mono);font-weight:700;text-anchor:middle;dominant-baseline:central;
@@ -731,15 +748,17 @@ body.print-select #accountPanel{display:none}
   paint-order:stroke;stroke:#f0eee1;stroke-linejoin:round;
 }
 .print-foot{
-  flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1.5mm 5mm;
+  flex:1 1 auto;margin-top:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1.5mm 5mm;
   border-top:.3mm solid #b9b6a3;padding-top:1.5mm;font-size:8.5pt;min-height:0;
 }
 .print-legend{display:flex;flex-wrap:wrap;align-items:center;gap:1.5mm 4mm;flex:1 1 auto}
 .print-legend-item{display:inline-flex;align-items:center;gap:1.5mm;white-space:nowrap}
-.print-dot{
-  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
-  width:5mm;height:5mm;border-radius:50%;font-family:var(--font-mono);font-size:8pt;font-weight:700;
+.print-code{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;box-sizing:border-box;
+  min-width:5.5mm;height:5mm;padding:0 1.2mm;border-radius:2.5mm;font-family:var(--font-mono);font-size:8pt;font-weight:700;
 }
+.print-legend-day-name{font-weight:600;margin-right:.5mm}
+.print-swatch{display:inline-block;width:5mm;height:5mm;border-radius:50%;margin-right:2.5mm;vertical-align:.5mm}
 .print-icon{width:4.2mm;height:4.2mm;border-radius:50%;padding:.5mm;fill:#fff;flex:0 0 auto}
 .print-totals{display:inline-flex;gap:3mm;font-family:var(--font-mono);font-weight:600}
 .print-total{display:inline-flex;align-items:center;gap:1mm}
@@ -748,24 +767,19 @@ body.print-select #accountPanel{display:none}
 .print-scale-bar{height:1.6mm;border:.35mm solid #1c1f17;border-top:none;background:linear-gradient(90deg,#1c1f17 50%,#fff 50%)}
 .print-north{display:flex;flex-direction:column;align-items:center;font-family:var(--font-mono);font-weight:700;font-size:8pt;line-height:1}
 .print-north svg{width:4mm;height:5mm;fill:#1c1f17}
+.print-foot.fixed{flex:0 0 auto;margin-top:2mm}
 .print-made{width:100%;font-size:7pt;color:#7a7e6c}
 
-.print-list-body{flex:1 1 auto;min-height:0;overflow:hidden}
-.print-group h2{
-  display:flex;align-items:center;flex-wrap:wrap;gap:1.5mm 2.5mm;margin:4mm 0 1.5mm;
-  font-size:12pt;font-family:var(--font-body);color:#1c1f17;
-}
-.print-group-meta{font-size:9pt;font-weight:400;color:#555a4b}
-.print-group table{width:100%;border-collapse:collapse;font-size:9pt}
-.print-group th{
+.print-list-body{flex:1 1 auto;min-height:0;overflow:hidden;margin-top:3mm}
+.print-fields{width:100%;border-collapse:collapse;font-size:9.5pt}
+.print-fields th{
   text-align:left;font-size:7.5pt;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#555a4b;
   border-bottom:.3mm solid #8d8a78;padding:1mm 1.6mm;
 }
-.print-group td{border-bottom:.2mm solid #d7d3bd;padding:1.3mm 1.6mm;vertical-align:top}
-.print-group td.print-label{font-family:var(--font-mono);font-weight:700;white-space:nowrap;width:12mm}
-.print-group td.print-area{white-space:nowrap;width:16mm}
-.print-group td.print-notes{width:45%;white-space:pre-wrap;overflow-wrap:anywhere}
-.print-group .print-num{text-align:right;width:11mm;font-family:var(--font-mono)}
+.print-fields td{border-bottom:.2mm solid #d7d3bd;padding:1.3mm 1.6mm;vertical-align:top}
+.print-fields td.print-label{font-family:var(--font-mono);font-weight:700;white-space:nowrap;width:12mm}
+.print-fields td.print-notes{white-space:pre-wrap;overflow-wrap:anywhere}
+.print-fields .print-num{text-align:right;width:11mm;font-family:var(--font-mono)}
 
 @media (max-width:480px){
   .pill-btn{padding:8px 12px;font-size:13px}

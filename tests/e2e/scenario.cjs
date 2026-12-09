@@ -63,7 +63,8 @@ function serve(root) {
 const FIELD = { id: 'v11', x: 6170, y: 8579 };
 const POND = { id: 'w1', x: 6015, y: 9925 };
 const SEED = {
-  // v304 and v242 form traque 1 (TRQ-01); the number shows once, on the larger field.
+  // v304 and v242 form traque 1, stored as a number from before the letters (TRQ-01);
+  // the code shows once, on the larger field.
   fields: { v11: { hazen: 2, patrijzen: 1, fazanten: 0, notes: 'Testveld' }, v304: { traque: 1 }, v242: { traque: 1 } },
   pins: { p1: { type: 'hoogzit', desc: 'Hoogzit noord', x: FIELD.x + 160, y: FIELD.y - 120, createdAt: '2026-09-20T10:00:00.000Z' } },
   drawings: {
@@ -101,7 +102,7 @@ function expectedDb() {
   return {
     // The old counts without a date stay as they were (CNT-09); a remote change set patrijzen to 0.
     fields: {
-      v11: { hazen: 2, patrijzen: 0, fazanten: 0, traque: 2, notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.lid.uid },
+      v11: { hazen: 2, patrijzen: 0, fazanten: 0, traque: '2B', notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.lid.uid },
       v304: { traque: 1 },
     },
     pins: [{ type: 'gevaar', desc: 'Prikkeldraad <laag>', createdBy: b }],
@@ -468,22 +469,26 @@ async function main() {
     await page.waitForTimeout(800);
     check(await page.inputValue('#fieldNotes') === 'Testveld, maïs geoogst', 'typed description kept during sync (L7)');
 
-    // TRQ-01, TRQ-02: a traque number for the field; the map shows it in the traque colour.
-    check(await text('#traqueG [data-traque="1"] text') === '1', 'seeded traque 1 on the map, once');
-    check((await page.$$('#traqueG .traque-badge')).length === 1, 'one number per traque');
-    await page.fill('#traqueInput', '0');
+    // TRQ-01, TRQ-02: a traque code, day and letter, for the field; the map shows it in its colour.
+    check(await text('#traqueG [data-traque="1"] text') === '1', 'seeded traque 1, a number from before the letters, on the map, once');
+    check((await page.$$('#traqueG .traque-badge')).length === 1, 'one code per traque');
+    for (const wrong of ['0A', '1AB']) {
+      await page.fill('#traqueInput', wrong);
+      await page.press('#traqueInput', 'Enter');
+      await waitForText('#toast', /bv\. 1A/);
+      check(await page.inputValue('#traqueInput') === '', 'an invalid traque code is not kept: ' + wrong);
+      await page.waitForTimeout(200);
+    }
+    await page.fill('#traqueInput', '2b');
     await page.press('#traqueInput', 'Enter');
-    await waitForText('#toast', /1 tot 99/);
-    check(await page.inputValue('#traqueInput') === '', 'an invalid traque number is not kept');
-    await page.fill('#traqueInput', '2');
-    await page.press('#traqueInput', 'Enter');
-    await waitForText('#toast', /traque 2/);
+    await waitForText('#toast', /traque 2B/);
     await page.waitForTimeout(400);
-    check(await text('#traqueG [data-traque="2"] text') === '2', 'traque 2 on the map');
-    check(await page.getAttribute('#traqueG [data-traque="2"] circle', 'fill') === '#2563eb', 'traque 2 is blue');
+    check(await page.inputValue('#traqueInput') === '2B', 'a small letter is saved as a capital');
+    check(await text('#traqueG [data-traque="2B"] text') === '2B', 'traque 2B on the map');
+    check(await page.getAttribute('#traqueG .traque-badge[data-traque="2B"] rect', 'fill') === '#2563eb', 'traque B of a day is blue');
     check(await page.$eval('.field-shape[data-id="v11"]', (p) => p.classList.contains('in-traque')), 'field outlined in its traque colour');
     check(await page.$eval('.field-shape[data-id="v11"]', (p) => !getComputedStyle(p).fill.includes('37, 99, 235')), 'a traque is not filled in with its colour');
-    check(await page.$('#traqueG .traque-ring[data-traque="2"] mask') !== null, 'one line around traque 2');
+    check(await page.$('#traqueG .traque-ring[data-traque="2B"] mask') !== null, 'one line around traque 2B');
     await shot('traque');
     await page.click('#sheetClose');
     await page.waitForTimeout(400);
@@ -616,8 +621,29 @@ async function main() {
     await settle(300);
     await shot('telling-op-kaart');
 
+    // TRQ-05: the legend shows the traques per day; a day is hidden with its arrows and dots.
     await page.click('#infoToggle');
+    const days = await page.$$eval('#legendDays .day-toggle', (all) => all.map((r) => r.dataset.day + ':' + [...r.querySelectorAll('.legend-traque')].map((c) => c.textContent).join('+')));
+    check(days.join() === '1:1,2:2B', 'the legend lists the traques per day: ' + days);
     await shot('legende');
+    const shownOnMap = () => page.evaluate(() => ({
+      ring2B: !!document.querySelector('#traqueG [data-traque="2B"]'),
+      ring1: !!document.querySelector('#traqueG [data-traque="1"]'),
+      blueArrow: !!document.querySelector('#drawG [data-id="d1"]'),
+      yellowArrow: [...document.querySelectorAll('#drawG line')].some((l) => l.getAttribute('stroke') === '#eab308'),
+      v11InTraque: document.querySelector('.field-shape[data-id="v11"]').classList.contains('in-traque'),
+    }));
+    check(Object.values(await shownOnMap()).every(Boolean), 'all days shown at first: ' + JSON.stringify(await shownOnMap()));
+    await page.click('#legendDays .day-toggle[data-day="2"] input');
+    await page.waitForTimeout(300);
+    const hidden = await shownOnMap();
+    check(!hidden.ring2B && !hidden.blueArrow && !hidden.v11InTraque, 'day 2 hidden: its traque and its blue arrow are gone: ' + JSON.stringify(hidden));
+    check(hidden.ring1 && hidden.yellowArrow, 'day 1 and the arrow of no traque stay: ' + JSON.stringify(hidden));
+    check(await page.evaluate(() => localStorage.getItem('visputje.hiddenDays')) === '[2]', 'the hidden day is kept on this device');
+    await shot('legende-dag-verborgen');
+    await page.click('#legendDays .day-toggle[data-day="2"] input');
+    await page.waitForTimeout(300);
+    check(Object.values(await shownOnMap()).every(Boolean), 'day 2 shown again');
     await page.click('#infoToggle');
 
     // L8: distances with a decimal comma.
@@ -710,7 +736,7 @@ async function main() {
     await tapWorld(FIELD.x, FIELD.y);
     await page.waitForTimeout(300);
     check(!(await page.isVisible('#sheetDrawBtn')), 'no draw button in the field panel for a lid');
-    check(await page.isDisabled('#traqueInput') && await page.inputValue('#traqueInput') === '2', 'a lid sees the traque number but cannot change it');
+    check(await page.isDisabled('#traqueInput') && await page.inputValue('#traqueInput') === '2B', 'a lid sees the traque code but cannot change it');
     await page.click('#sheetAnimalsBtn');
     check(/Kies een telling/.test(await text('#countersNoneText')), 'a lid is told to pick a count to look at');
     check(await page.isVisible('#editHint'), 'a lid sees why counting is not possible');
@@ -733,12 +759,19 @@ async function main() {
     await page.click('#sheetClose');
     await page.waitForTimeout(300);
 
-    // PRT-01: anyone, a lid too, picks whole traques or single fields to print.
+    // PRT-01: anyone, a lid too, picks whole days, traques or single fields to print.
     const sheetOpen = () => page.$eval('#sheet', (el) => el.classList.contains('show'));
     await page.click('#printToggle');
     check(await page.isVisible('#printBar') && !(await page.isVisible('#countsToggle')), 'choosing what to print hides the other map buttons');
-    check(/Tik de velden aan/.test(await text('#printBarHint')) && await page.isDisabled('#printNext'), 'nothing chosen yet, no pages yet');
-    await page.click('.print-chip[data-traque="2"]');
+    check(/tik de velden aan/.test(await text('#printBarHint')) && await page.isDisabled('#printNext'), 'nothing chosen yet, no pages yet');
+    const chipRows = await page.$$eval('#printChips .print-day', (all) => all.map((r) => [...r.querySelectorAll('.print-chip')].map((c) => c.textContent).join('+')));
+    check(chipRows.join() === 'Dag 1+1,Dag 2+2B', 'the traques to print per day: ' + chipRows);
+    await page.click('.print-chip.day[data-day="1"]');
+    await waitForText('#printBarHint', /^2 velden gekozen/);
+    check(await page.getAttribute('.print-chip[data-traque="1"]', 'aria-pressed') === 'true', 'a whole day is chosen with one tap');
+    await page.click('.print-chip.day[data-day="1"]');
+    await waitForText('#printBarHint', /tik de velden aan/);
+    await page.click('.print-chip[data-traque="2B"]');
     await waitForText('#printBarHint', /^1 veld gekozen/);
     await page.click('.print-chip[data-traque="1"]');
     await waitForText('#printBarHint', /^3 velden gekozen/);
@@ -748,40 +781,46 @@ async function main() {
     await tapWorld(FIELD.x, FIELD.y);
     await waitForText('#printBarHint', /^2 velden gekozen/);
     check(!(await sheetOpen()), 'a tap while choosing does not open the field panel');
-    check(await page.getAttribute('.print-chip[data-traque="2"]', 'aria-pressed') === 'false', 'a field taken out of its traque');
+    check(await page.getAttribute('.print-chip[data-traque="2B"]', 'aria-pressed') === 'false', 'a field taken out of its traque');
     await tapWorld(FIELD.x, FIELD.y);
     await waitForText('#printBarHint', /^3 velden gekozen/);
     check(await page.$eval('.field-shape[data-id="' + FIELD.id + '"]', (p) => p.classList.contains('print-pick')), 'a chosen field stands out on the map');
     await shot('afdrukken-kiezen');
 
-    // PRT-02: the pages: the map around the chosen fields, then the fields per traque.
+    // PRT-02, PRT-03: an overview of all chosen traques, then one page per traque.
     await page.click('#printNext');
     await page.waitForSelector('#printView .print-map', { timeout: 8000 });
     await page.waitForTimeout(800);
-    const sheets = await page.$$eval('.print-sheet', (all) => all.map((x) => x.className));
-    check(sheets.length >= 2 && /print-map-sheet/.test(sheets[0]) && /print-list/.test(sheets[1]), 'a map sheet, then the list: ' + sheets.join(' | '));
-    check(await page.$('.print-map image') !== null, 'the printed map has the aerial photo');
-    const numbers = await page.$$eval('.print-number', (all) => all.map((n) => n.dataset.traque).sort());
-    check(numbers.includes('1') && numbers.includes('2'), 'traque numbers on the printed map: ' + numbers);
-    check(await page.$('.print-map .traque-ring[data-traque="1"] mask') !== null, 'the line around the traque on paper too');
-    const labels = await page.$$eval('.print-field-label', (all) => all.map((n) => n.dataset.label).sort());
-    check(labels.join() === '1a,1b', 'chosen fields labelled 1a, 1b; the only field of traque 2 carries just its number: ' + labels);
+    const sheets = await page.$$eval('.print-sheet', (all) => all.map((x) => (x.dataset.traque || '') + ':' + x.className.replace('print-sheet ', '')));
+    check(sheets.length === 3 && /print-map-sheet/.test(sheets[0]) && /^1:.*print-traque-sheet/.test(sheets[1]) && /^2B:.*print-traque-sheet/.test(sheets[2]),
+      'an overview, then traque 1 and traque 2B: ' + sheets.join(' | '));
+    check(await page.$$eval('.print-map', (m) => m.length) === 3 && await page.$('.print-map image') !== null, 'every page has a map with the aerial photo');
+    const codes = await page.$$eval('.print-map-sheet .print-number', (all) => all.map((n) => n.dataset.traque).sort());
+    check(codes.join() === '1,2B', 'the codes of the chosen traques on the overview: ' + codes);
+    check(await page.$('.print-map-sheet .traque-ring[data-traque="1"] mask') !== null, 'the line around the traque on paper too');
+    check(await page.$('.print-map-sheet .print-field-label') === null, 'no field numbers on the overview');
+    const labels = await page.$$eval('.print-traque-sheet[data-traque="1"] .print-field-label', (all) => all.map((n) => n.dataset.label).sort());
+    check(labels.join() === '1,2', 'the fields of traque 1 numbered on its page: ' + labels);
+    check(await page.$('.print-traque-sheet[data-traque="2B"] .print-field-label') === null, 'a traque of one field needs no number');
+    check(await text('.print-traque-sheet[data-traque="2B"] .print-title') === 'Traque 2B', 'the page of a traque has its code as title');
     check(await page.$$eval('.print-arrow', (a) => a.length) >= 1 && await page.$$eval('.print-dot', (a) => a.length) >= 1, 'arrows and dots on the printed map');
     check(await page.$$eval('.print-pin', (a) => a.length) >= 1, 'pins on the printed map');
-    const groupsOnList = await page.$$eval('.print-group', (all) => all.map((g) => g.dataset.traque));
-    check(groupsOnList.join() === '1,2', 'the list goes traque by traque: ' + groupsOnList);
-    check(await page.$$eval('.print-group tbody tr', (r) => r.length) === 3, 'one row per chosen field');
-    check(/Gezien door een lid/.test(await text('.print-group tr[data-id="' + FIELD.id + '"] .print-notes')), 'the description of the field is printed');
+    check(await page.$$eval('.print-traque-sheet tbody tr', (r) => r.length) === 3, 'one row per chosen field');
+    check(/Gezien door een lid/.test(await text('.print-traque-sheet tr[data-id="' + FIELD.id + '"] .print-notes')), 'the description of the field is printed');
+    const columns = await page.$$eval('.print-traque-sheet[data-traque="2B"] th', (all) => all.map((t) => t.textContent));
+    check(columns.slice(0, 2).join() === 'Veld,Beschrijving' && !columns.some((c) => /Gewas|Opp|Jachtgebied/.test(c)), 'no crop, area or hunting ground: ' + columns);
     check(/maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag/.test(await text('.print-map-sheet .print-date')), 'the date with its weekday');
+    const overflowing = await page.$$eval('.print-sheet', (all) => all.filter((s) => s.scrollHeight > s.clientHeight + 1).length);
+    check(overflowing === 0, 'nothing runs off a page: ' + overflowing);
+    await shot('afdrukken-voorbeeld');
     // The count on the map is printed along; it can be left out.
     check(await page.inputValue('#printCountSel') !== '' && await page.$$eval('.print-badge', (b) => b.length) >= 1, 'the count on the map is printed along');
-    await shot('afdrukken-voorbeeld');
     await page.selectOption('#printCountSel', '');
-    await page.waitForTimeout(300);
-    check(await page.$('.print-badge') === null && await page.$('.print-group th.print-num') === null, 'printing without the count');
+    await page.waitForTimeout(500);
+    check(await page.$('.print-badge') === null && await page.$('.print-fields th.print-num') === null, 'printing without the count');
     await page.fill('#printTitle', 'Jachtdag 13 december');
     await page.press('#printTitle', 'Tab');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(500);
     check(await text('.print-map-sheet .print-title') === 'Jachtdag 13 december', 'own title on the printed page');
     // The browser's print window, with the title and date as the name of the pdf.
     await page.evaluate(() => { window.print = () => { globalThis.__printedAs = document.title; }; });

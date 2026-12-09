@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MM, PAGE_EDGE, HEAD_MM, FOOT_MM, mapBoxMm, chooseLayout, metresPerPixel, scaleBar, overlaps,
-  letter, printGroups, hectares, dayAndDate, pdfTitle,
+  MM, PAGE_EDGE, HEAD_MM, FOOT_MM, mapBoxMm, chooseLayout, fitLayout, metresPerPixel, scaleBar, overlaps,
+  printGroups, dayAndDate, pdfTitle,
 } from '../../js/print-layout.js';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' is not ' + b);
@@ -58,11 +58,22 @@ test('PRT_02_printLayout_OnlyTilesInThePrintedPartAreLoaded', () => {
   assert.equal(overlaps(crop, { x: 0, y: 0, w: 99, h: 1000 }), false);
 });
 
-test('PRT_02_printLayout_FieldLettersRunOnAfterZ', () => {
-  assert.deepEqual([0, 1, 25, 26, 27, 51, 52].map(letter), ['a', 'b', 'z', 'aa', 'ab', 'az', 'ba']);
+test('PRT_03_printLayout_TheMapOfATraqueFillsTheRoomLeft', () => {
+  const bounds = { x: 2000, y: 3000, w: 400, h: 400 };
+  // The same fields in a wide and in a low box: the crop takes the shape of the box.
+  for (const box of [{ w: 277, h: 150 }, { w: 190, h: 95 }]) {
+    const { crop, scale } = fitLayout(bounds, box);
+    close(crop.w * scale, box.w * MM);
+    close(crop.h * scale, box.h * MM);
+    assert.ok(crop.x < bounds.x && crop.y < bounds.y, 'a margin around the fields');
+    assert.ok(crop.x + crop.w > bounds.x + bounds.w && crop.y + crop.h > bounds.y + bounds.h);
+    close(crop.x + crop.w / 2, bounds.x + bounds.w / 2);
+  }
+  // A smaller box shows the fields smaller.
+  assert.ok(fitLayout(bounds, { w: 190, h: 95 }).scale < fitLayout(bounds, { w: 277, h: 150 }).scale);
 });
 
-test('PRT_02_printLayout_ChosenFieldsAreGroupedPerTraqueAndLabelled', () => {
+test('PRT_03_printLayout_ChosenFieldsAreGroupedPerTraqueAndNumbered', () => {
   const fields = [
     { id: 'v1', pts: '0,0 10,0 10,10 0,10', cx: 5, cy: 50, gewas: 'Maïs', territory: 't1' },
     { id: 'v2', pts: '0,0 20,0 20,20 0,20', cx: 5, cy: 10, gewas: 'Gras', territory: 't1' },
@@ -70,30 +81,26 @@ test('PRT_02_printLayout_ChosenFieldsAreGroupedPerTraqueAndLabelled', () => {
     { id: 'v4', pts: '0,0 10,0 10,10 0,10', cx: 9, cy: 9, gewas: 'Bieten', territory: 't2' },
     { id: 'v5', pts: '0,0 10,0 10,10 0,10', cx: 1, cy: 1 },
     { id: 'v6', pts: '0,0 10,0 10,10 0,10', cx: 1, cy: 1 },
+    { id: 'v7', pts: '0,0 10,0 10,10 0,10', cx: 1, cy: 70 },
   ];
   const data = {
-    v1: { traque: 3, notes: 'Langs de beek' }, v2: { traque: 3 }, v3: { traque: 1 }, v5: { traque: 3 }, v6: { notes: 42 },
+    v1: { traque: '2A', notes: 'Langs de beek' }, v2: { traque: '2A' }, v3: { traque: '1B' }, v5: { traque: '2A' },
+    v6: { notes: 42 }, v7: { traque: 1 },
   };
-  const groups = printGroups(fields, data, ['v1', 'v2', 'v3', 'v4', 'v6']);
-  // Traques by number, fields without a traque last; v5 was not chosen.
-  assert.deepEqual(groups.map((g) => g.number), [1, 3, null]);
-  assert.equal(groups[0].color, '#dc2626');
-  assert.equal(groups[2].color, null);
-  // North to south within a traque; the only field of a traque carries just the number.
-  assert.deepEqual(groups[1].fields.map((f) => [f.id, f.label]), [['v2', '3a'], ['v1', '3b']]);
-  assert.deepEqual(groups[0].fields.map((f) => f.label), ['1']);
-  assert.deepEqual(groups[2].fields.map((f) => [f.id, f.label]), [['v6', 'a'], ['v4', 'b']]);
-  assert.equal(groups[1].fields[1].notes, 'Langs de beek');
-  assert.equal(groups[1].fields[1].gewas, 'Maïs');
-  assert.equal(groups[2].fields[0].notes, '', 'notes that are not text are left out');
-  assert.equal(groups[1].fields[0].area, 400);
+  const groups = printGroups(fields, data, ['v1', 'v2', 'v3', 'v4', 'v6', 'v7']);
+  // Day by day, letter by letter, fields without a traque last; v5 was not chosen.
+  assert.deepEqual(groups.map((g) => [g.code, g.day, g.color]), [
+    ['1', 1, '#dc2626'], ['1B', 1, '#2563eb'], ['2A', 2, '#dc2626'], [null, null, null],
+  ]);
+  // North to south within a traque, numbered on its own page.
+  assert.deepEqual(groups[2].fields.map((f) => [f.id, f.label]), [['v2', '1'], ['v1', '2']]);
+  assert.deepEqual(groups[1].fields.map((f) => f.label), ['1']);
+  assert.deepEqual(groups[3].fields.map((f) => [f.id, f.label]), [['v6', '1'], ['v4', '2']]);
+  assert.equal(groups[2].fields[1].notes, 'Langs de beek');
+  assert.equal(groups[3].fields[0].notes, '', 'notes that are not text are left out');
+  // No crop, hunting ground or area on the pages.
+  assert.deepEqual(Object.keys(groups[2].fields[0]).sort(), ['cx', 'cy', 'id', 'label', 'notes']);
   assert.deepEqual(printGroups(fields, data, []), []);
-});
-
-test('PRT_02_printLayout_AreasInHectaresWithADecimalComma', () => {
-  // 10 000 map pixels at 0.6 m: 3 600 m², 0,4 ha.
-  assert.equal(hectares(10000, 0.6), '0,4 ha');
-  assert.equal(hectares(100000, 0.6), '3,6 ha');
 });
 
 test('PRT_02_printLayout_TheDateWithItsWeekday', () => {

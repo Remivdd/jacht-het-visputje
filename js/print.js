@@ -1,21 +1,21 @@
-// Printing what is hunted on a day (PRT-01, PRT-02): pick fields or whole traques on the
-// map, look at the pages, then print them or save them as a pdf with the browser's own
-// print window. Page 1 is the aerial photo around the chosen fields with the traques,
-// arrows, dots and pins; the next pages list the chosen fields per traque.
+// Printing what is hunted (PRT-01 to PRT-03): pick fields, whole traques or whole days on
+// the map, look at the pages, then print them or save them as a pdf with the browser's own
+// print window. First an overview of all chosen traques, then one page per traque with its
+// map up close and its fields, numbered, with their description.
 import { $, svgEl, setHref } from './dom.js';
 import { WORLD } from './world-data.js';
 import { state } from './state.js';
 import { TEXT } from './texts.js';
-import { SPECIES, SPECIES_COLORS, PIN_COLOR, PIN_TYPES, TERRITORY_NAMES } from './config.js';
+import { SPECIES, SPECIES_COLORS, PIN_COLOR, PIN_TYPES } from './config.js';
 import { hasCounts, countOf, arrowHead } from './geometry.js';
 import {
-  traqueGroups, traqueTextColor, boundsOf, ringStrokeWidth, TRAQUE_GAP, TRAQUE_PRINT_LINE,
+  traqueGroups, traqueDays, traqueTextColor, boundsOf, ringStrokeWidth, drawingTraques, TRAQUE_GAP, TRAQUE_PRINT_LINE,
 } from './traques.js';
 import { LEGACY_COUNT, isoDate, formatDate, parseDateInput, sortCounts } from './counts.js';
 import {
-  MM, PAGE, chooseLayout, metresPerPixel, scaleBar, overlaps, printGroups, hectares, dayAndDate, pdfTitle,
+  MM, PAGE, chooseLayout, fitLayout, metresPerPixel, scaleBar, overlaps, printGroups, dayAndDate, pdfTitle,
 } from './print-layout.js';
-import { imageLayer, traqueRing } from './map-render.js';
+import { imageLayer, traqueRing, traqueLabel } from './map-render.js';
 import { flyToFields } from './map-view.js';
 import { setMode } from './mode.js';
 import { closeSheet } from './sheet.js';
@@ -26,11 +26,14 @@ const SPECIES_ICONS = { hazen: 'ico-haas', patrijzen: 'ico-patrijs', fazanten: '
 
 // Sizes on paper, in CSS pixels (96 per inch), for the things drawn on the printed map.
 const SIZE = {
-  numberRadius: 9, numberFont: 11, labelFont: 9, labelHeight: 13,
+  codeHalf: 9, labelFont: 9, labelHeight: 13,
   badgeWidth: 31, badgeHeight: 13, badgeFont: 8.5, gap: 2.5,
   pinRadius: 6.5, dotRadius: 4.2, arrowWidth: 2.6, arrowHead: 9,
   streetFont: 8.5, fieldLine: 0.6, chosenLine: 1.6, waterLine: 1.2,
 };
+// On the page of a traque the map keeps at least this height, in millimetres; fields that
+// do not fit under it continue on the next sheet.
+const MIN_MAP_MM = 95;
 
 /** The fields chosen to print, by id. Kept while going from the pages back to the map. */
 const picked = new Set();
@@ -45,35 +48,52 @@ function markPicked() {
   document.querySelectorAll('.field-shape').forEach((p) => p.classList.toggle('print-pick', picked.has(p.dataset.id)));
 }
 
-/** The traque buttons in the bar, and how many fields are chosen. */
+function chip(text, color, pressed, onclick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'print-chip';
+  if (color) {
+    b.style.setProperty('--chip', color);
+    b.style.setProperty('--chip-ink', traqueTextColor(color));
+  }
+  b.textContent = text;
+  b.setAttribute('aria-pressed', String(pressed));
+  b.onclick = onclick;
+  return b;
+}
+
+/** Per day a button for the whole day and one per traque, and how many fields are chosen. */
 export function refreshPrintBar() {
   if (state.mode !== 'print-select') return;
   const chips = $('#printChips');
   chips.innerHTML = '';
-  const groups = traqueGroups(WORLD.fields, state.fieldsData);
-  for (const t of groups) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'print-chip';
-    b.dataset.traque = t.number;
-    b.style.setProperty('--chip', t.color);
-    b.style.setProperty('--chip-ink', traqueTextColor(t.color));
-    b.textContent = TEXT.printTraqueChip(t.number);
-    b.setAttribute('aria-pressed', String(t.fieldIds.every((id) => picked.has(id))));
-    b.onclick = () => toggleTraque(t);
-    chips.append(b);
+  const days = traqueDays(traqueGroups(WORLD.fields, state.fieldsData));
+  for (const { day, traques } of days) {
+    const row = document.createElement('div');
+    row.className = 'print-day';
+    const ids = traques.flatMap((t) => t.fieldIds);
+    const dayChip = chip(TEXT.dayName(day), null, ids.every((id) => picked.has(id)), () => toggleFields(ids));
+    dayChip.classList.add('day');
+    dayChip.dataset.day = day;
+    row.append(dayChip);
+    for (const t of traques) {
+      const b = chip(t.code, t.color, t.fieldIds.every((id) => picked.has(id)), () => toggleFields(t.fieldIds));
+      b.dataset.traque = t.code;
+      row.append(b);
+    }
+    chips.append(row);
   }
-  $('#printNoTraques').hidden = groups.length > 0;
+  $('#printNoTraques').hidden = days.length > 0;
   $('#printBarHint').textContent = picked.size ? TEXT.printPicked(picked.size) : TEXT.printPickHint;
   $('#printNext').disabled = picked.size === 0;
   $('#printClear').disabled = picked.size === 0;
   markPicked();
 }
 
-/** A whole traque at once: all its fields, or none when they were all chosen already. */
-function toggleTraque(t) {
-  const all = t.fieldIds.every((id) => picked.has(id));
-  for (const id of t.fieldIds) {
+/** A whole traque or day at once: all its fields, or none when they were all chosen already. */
+function toggleFields(ids) {
+  const all = ids.every((id) => picked.has(id));
+  for (const id of ids) {
     if (all) picked.delete(id); else picked.add(id);
   }
   // Show the chosen fields above the bar.
@@ -135,32 +155,26 @@ function track(layer) {
 }
 
 /**
- * What stands on a field, stacked in its middle: the traque number (on the largest field
- * of a traque), the label of a chosen field (3a), and the counted animals.
+ * What stands on a field, stacked in its middle: the traque code (on the largest field of
+ * a traque), the number of the field on the page of its traque, and the counted animals.
  */
 function fieldStack(f, items, px) {
   const g = svgEl('g', { class: 'print-stack' });
-  const heights = items.map((it) => it.height);
-  const total = heights.reduce((a, b) => a + b, 0) + SIZE.gap * (items.length - 1);
+  const total = items.reduce((a, it) => a + it.height, 0) + SIZE.gap * (items.length - 1);
   let y = f.cy - px(total) / 2;
   for (const it of items) {
-    const mid = y + px(it.height) / 2;
-    g.append(it.draw(f.cx, mid));
+    g.append(it.draw(f.cx, y + px(it.height) / 2));
     y += px(it.height + SIZE.gap);
   }
   return g;
 }
 
-function numberItem(t, px) {
+function codeItem(t, px) {
   return {
-    height: 2 * SIZE.numberRadius,
+    height: 2 * SIZE.codeHalf,
     draw(x, y) {
-      const g = svgEl('g', { class: 'print-number' });
-      g.dataset.traque = t.number;
-      g.append(svgEl('circle', { cx: x, cy: y, r: px(SIZE.numberRadius), fill: t.color, stroke: '#fff', 'stroke-width': px(1.4) }));
-      const text = svgEl('text', { x, y, 'font-size': px(SIZE.numberFont), fill: traqueTextColor(t.color), class: 'print-number-text' });
-      text.textContent = t.number;
-      g.append(text);
+      const g = traqueLabel(t, x, y, px(SIZE.codeHalf), px(1.4));
+      g.classList.add('print-number');
       return g;
     },
   };
@@ -218,7 +232,12 @@ function fieldBox(f) {
   return f.box;
 }
 
-function buildMap(layout, groups, counts) {
+/**
+ * The aerial photo of `layout` with on it the chosen traques, their arrows and dots, and
+ * the pins. `focus` is the group the page is about: its fields stand out and carry their
+ * number. On the overview `focus` is null and all chosen fields stand out.
+ */
+function buildMap(layout, groups, counts, focus) {
   const { crop, scale, box } = layout;
   const px = (n) => n / scale;
   const svg = svgEl('svg', {
@@ -226,6 +245,7 @@ function buildMap(layout, groups, counts) {
   });
   svg.style.width = box.w + 'mm';
   svg.style.height = box.h + 'mm';
+  const id = (name) => name + (focus ? 'P' + (focus.code || 'none') : 'All');
   svg.append(svgEl('rect', { x: crop.x, y: crop.y, width: crop.w, height: crop.h, fill: '#9a9a8e' }));
   svg.append(track(imageLayer((WORLD.bgTiles || []).filter((t) => overlaps(crop, t)))));
   svg.append(track(imageLayer(WORLD.tiles.filter((t) => overlaps(crop, t)))));
@@ -233,27 +253,28 @@ function buildMap(layout, groups, counts) {
   for (const w of WORLD.waterBodies || []) {
     svg.append(svgEl('polygon', { points: w.pts, fill: 'rgba(43,111,163,.35)', stroke: '#2b6fa3', 'stroke-width': px(SIZE.waterLine) }));
   }
-  const visible = WORLD.fields.filter((f) => overlaps(crop, fieldBox(f)));
   const outlines = svgEl('g', { fill: 'none', stroke: 'rgba(255,255,255,.55)', 'stroke-width': px(SIZE.fieldLine), 'stroke-linejoin': 'round' });
-  for (const f of visible) outlines.append(svgEl('polygon', { points: f.pts }));
+  for (const f of WORLD.fields) if (overlaps(crop, fieldBox(f))) outlines.append(svgEl('polygon', { points: f.pts }));
   svg.append(outlines);
 
-  // Everything around the chosen fields a little paler, so the hunted part stands out.
-  const chosen = groups.flatMap((g) => g.fields.map((f) => worldField(f.id)));
-  const fade = svgEl('mask', { id: 'printFade', maskUnits: 'userSpaceOnUse', x: crop.x, y: crop.y, width: crop.w, height: crop.h });
+  // Everything around the fields this page is about a little paler, so they stand out.
+  const standOut = (focus ? [focus] : groups).flatMap((g) => g.fields.map((f) => worldField(f.id)));
+  const fade = svgEl('mask', { id: id('printFade'), maskUnits: 'userSpaceOnUse', x: crop.x, y: crop.y, width: crop.w, height: crop.h });
   fade.append(svgEl('rect', { x: crop.x, y: crop.y, width: crop.w, height: crop.h, fill: '#fff' }));
   const holes = svgEl('g', { fill: '#000', stroke: '#000', 'stroke-width': 2 * TRAQUE_GAP, 'stroke-linejoin': 'round' });
-  for (const f of chosen) holes.append(svgEl('polygon', { points: f.pts }));
+  for (const f of standOut) holes.append(svgEl('polygon', { points: f.pts }));
   fade.append(holes);
   svg.append(fade);
-  svg.append(svgEl('rect', { x: crop.x, y: crop.y, width: crop.w, height: crop.h, fill: '#fff', opacity: 0.42, mask: 'url(#printFade)', class: 'print-fade' }));
+  svg.append(svgEl('rect', { x: crop.x, y: crop.y, width: crop.w, height: crop.h, fill: '#fff', opacity: 0.42, mask: 'url(#' + id('printFade') + ')', class: 'print-fade' }));
 
-  // The line around each traque on the map, as on screen but a little thicker.
-  const traques = traqueGroups(WORLD.fields, state.fieldsData)
+  // Only the chosen traques: the line around each, as on screen but a little thicker.
+  const codes = new Set(groups.map((g) => g.code).filter((c) => c !== null));
+  const all = traqueGroups(WORLD.fields, state.fieldsData);
+  const traques = all.filter((t) => codes.has(t.code))
     .map((t) => ({ ...t, fields: t.fieldIds.map(worldField) }))
     .filter((t) => overlaps(crop, boundsOf(t.fields, TRAQUE_GAP)));
   const rings = svgEl('g', { 'stroke-width': ringStrokeWidth(scale, TRAQUE_PRINT_LINE) });
-  for (const t of traques) rings.append(traqueRing(t, t.fields, 'printTraqueMask'));
+  for (const t of traques) rings.append(traqueRing(t, t.fields, id('printMask')));
   svg.append(rings);
 
   // The chosen fields: a soft line in their traque colour, or white without a traque.
@@ -278,8 +299,11 @@ function buildMap(layout, groups, counts) {
   }
   svg.append(streets);
 
+  // Arrows and dots of the chosen traques, and those that belong to no traque.
+  const belongs = drawingTraques(state.drawings, all, WORLD.fields);
   const drawings = svgEl('g', { class: 'print-drawings' });
   for (const d of state.drawings) {
+    if (belongs.has(d.id) && !codes.has(belongs.get(d.id))) continue;
     const color = d.color || '#dc2626';
     if (d.type === 'dot') {
       const [{ x, y }] = d.points;
@@ -289,8 +313,8 @@ function buildMap(layout, groups, counts) {
       const a = svgEl('g', { class: 'print-arrow' });
       const head = arrowHead(x1, y1, x2, y2, px(SIZE.arrowHead));
       // The line stops at the base of the head, so the point stays sharp.
-      const back = Math.hypot(x2 - x1, y2 - y1);
-      const k = back > 0 ? Math.max(0, 1 - px(SIZE.arrowHead) * 0.6 / back) : 1;
+      const length = Math.hypot(x2 - x1, y2 - y1);
+      const k = length > 0 ? Math.max(0, 1 - px(SIZE.arrowHead) * 0.6 / length) : 1;
       a.append(svgEl('line', {
         x1, y1, x2: x1 + (x2 - x1) * k, y2: y1 + (y2 - y1) * k, stroke: color, 'stroke-width': px(SIZE.arrowWidth), 'stroke-linecap': 'round',
       }));
@@ -313,18 +337,18 @@ function buildMap(layout, groups, counts) {
   }
   svg.append(pins);
 
-  // Per field: the traque number, the label and the counts, stacked so they never overlap.
-  const labels = new Map();
-  for (const g of groups) for (const f of g.fields) labels.set(f.id, { label: f.label, color: g.color, single: g.fields.length === 1 && g.number !== null });
+  // Per field: the traque code, the number and the counts, stacked so they never overlap.
   const stacks = new Map();
-  const add = (id, item) => { if (!stacks.has(id)) stacks.set(id, []); stacks.get(id).push(item); };
-  for (const t of traques) add(t.label.id, numberItem(t, px));
-  for (const [id, l] of labels) {
-    if (!l.single) add(id, labelItem(l.label, l.color, px));
-    if (counts && hasCounts(counts[id])) add(id, badgesItem(counts[id], px));
+  const add = (fieldId, item) => { if (!stacks.has(fieldId)) stacks.set(fieldId, []); stacks.get(fieldId).push(item); };
+  for (const t of traques) add(t.label.id, codeItem(t, px));
+  for (const g of groups) {
+    for (const f of g.fields) {
+      if (focus === g && g.fields.length > 1) add(f.id, labelItem(f.label, g.color, px));
+      if (counts && hasCounts(counts[f.id])) add(f.id, badgesItem(counts[f.id], px));
+    }
   }
   const top = svgEl('g', { class: 'print-stacks' });
-  for (const [id, items] of stacks) top.append(fieldStack(worldField(id), items, px));
+  for (const [fieldId, items] of stacks) top.append(fieldStack(worldField(fieldId), items, px));
   svg.append(top);
   return svg;
 }
@@ -342,10 +366,24 @@ function sheet(orientation, extra) {
   return el('section', 'print-sheet ' + orientation + ' ' + extra);
 }
 
-function header(title, date, sub) {
+function codeChip(g) {
+  const chip = el('span', 'print-code', g.code);
+  chip.style.background = g.color;
+  chip.style.color = traqueTextColor(g.color);
+  return chip;
+}
+
+function header(title, date, sub, group) {
   const h = el('div', 'print-head');
   const left = el('div');
-  left.append(el('div', 'print-title', title));
+  const line = el('div', 'print-title');
+  if (group && group.code !== null) {
+    const swatch = el('span', 'print-swatch');
+    swatch.style.background = group.color;
+    line.append(swatch);
+  }
+  line.append(document.createTextNode(title));
+  left.append(line);
   if (sub) left.append(el('div', 'print-sub', sub));
   h.append(left, el('div', 'print-date', dayAndDate(date)));
   return h;
@@ -377,16 +415,20 @@ function totalsSpan(sum) {
   return span;
 }
 
-function footer(layout, groups, counts, mPerPx) {
-  const f = el('div', 'print-foot');
+/** The legend (traques, pins in view, the count), the scale bar and north. */
+function footer(layout, legendGroups, countFields, counts, fixed) {
+  const f = el('div', 'print-foot' + (fixed ? ' fixed' : ''));
   const legend = el('div', 'print-legend');
-  for (const g of groups) {
-    if (g.number === null) continue;
-    const item = el('span', 'print-legend-item');
-    const dot = el('span', 'print-dot', String(g.number));
-    dot.style.background = g.color;
-    dot.style.color = traqueTextColor(g.color);
-    item.append(dot, document.createTextNode(TEXT.printTraque(g.number)));
+  // The traques day by day: "Dag 1 [1A] [1B]  Dag 2 [2A]".
+  const days = new Map();
+  for (const g of legendGroups) {
+    if (g.code === null) continue;
+    if (!days.has(g.day)) days.set(g.day, []);
+    days.get(g.day).push(g);
+  }
+  for (const [day, groups] of days) {
+    const item = el('span', 'print-legend-item print-legend-day');
+    item.append(el('span', 'print-legend-day-name', TEXT.dayName(day)), ...groups.map(codeChip));
     legend.append(item);
   }
   const { crop } = layout;
@@ -404,10 +446,10 @@ function footer(layout, groups, counts, mPerPx) {
   }
   if (counts) {
     const item = el('span', 'print-legend-item', TEXT.printCountLine(chosenCountName()) + ': ');
-    item.append(totalsSpan(totalsOf(groups.flatMap((g) => g.fields), counts)));
+    item.append(totalsSpan(totalsOf(countFields, counts)));
     legend.append(item);
   }
-  const bar = scaleBar(mPerPx, layout.scale);
+  const bar = scaleBar(metresPerPixel(WORLD), layout.scale);
   const scale = el('div', 'print-scale');
   const line = el('div', 'print-scale-bar');
   line.style.width = bar.mm + 'mm';
@@ -422,23 +464,9 @@ function footer(layout, groups, counts, mPerPx) {
   return f;
 }
 
-function sectionFor(g, counts, continued) {
-  const sec = el('section', 'print-group');
-  sec.dataset.traque = g.number === null ? '' : g.number;
-  const h = el('h2');
-  if (g.number !== null) {
-    const dot = el('span', 'print-dot', String(g.number));
-    dot.style.background = g.color;
-    dot.style.color = traqueTextColor(g.color);
-    h.append(dot);
-  }
-  h.append(document.createTextNode((g.number === null ? TEXT.printNoTraque : TEXT.printTraque(g.number)) + (continued ? TEXT.printContinued : '')));
-  const mPerPx = metresPerPixel(WORLD);
-  const area = g.fields.reduce((a, f) => a + f.area, 0);
-  const meta = el('span', 'print-group-meta', TEXT.printFieldCount(g.fields.length) + ', ' + hectares(area, mPerPx));
-  h.append(meta);
-  if (counts) h.append(totalsSpan(totalsOf(g.fields, counts)));
-  const table = el('table');
+/** The table of the fields of one traque: number, description, and the counts. */
+function tableFor(counts) {
+  const table = el('table', 'print-fields');
   const head = el('tr');
   for (const c of TEXT.printColumns) head.append(el('th', '', c));
   if (counts) for (const k of SPECIES) head.append(el('th', 'print-num', TEXT.printSpeciesShort[k]));
@@ -446,58 +474,79 @@ function sectionFor(g, counts, continued) {
   table.tHead.append(head);
   const body = el('tbody');
   table.append(body);
-  sec.append(h, table);
-  return { el: sec, body };
+  return { table, body };
 }
 
 function rowFor(f, counts) {
   const tr = el('tr');
   tr.dataset.id = f.id;
-  tr.append(
-    el('td', 'print-label', f.label),
-    el('td', '', f.gewas),
-    el('td', 'print-area', hectares(f.area, metresPerPixel(WORLD))),
-    el('td', '', TERRITORY_NAMES[f.territory] || ''),
-    el('td', 'print-notes', f.notes),
-  );
+  tr.append(el('td', 'print-label', f.label), el('td', 'print-notes', f.notes));
   if (counts) for (const k of SPECIES) tr.append(el('td', 'print-num', String(countOf(counts[f.id], k))));
   return tr;
 }
 
-/** The list of the chosen fields per traque, over as many sheets as it needs. */
-function buildList(pages, orientation, groups, counts, title, date) {
+function groupName(g) {
+  return g.code === null ? TEXT.printNoTraque : TEXT.printTraque(g.code);
+}
+
+/** The rest of the fields of a traque that did not fit on its page, over as many sheets as needed. */
+function continuation(pages, orientation, g, fields, counts, title, date) {
   const overflow = (body) => body.scrollHeight > body.clientHeight + 1;
   let body;
   const newSheet = () => {
     const s = sheet(orientation, 'print-list');
-    s.append(header(TEXT.printListTitle, date, title));
-    body = el('div', 'print-list-body');
-    s.append(body);
+    s.dataset.traque = g.code || '';
+    s.append(header(groupName(g) + TEXT.printContinued, date, title, g));
+    const list = el('div', 'print-list-body');
+    const t = tableFor(counts);
+    list.append(t.table);
+    s.append(list);
     pages.append(s);
+    body = t.body;
+    return list;
   };
-  newSheet();
-  for (const g of groups) {
-    let sec = sectionFor(g, counts, false);
-    body.append(sec.el);
-    for (const f of g.fields) {
-      const row = rowFor(f, counts);
-      sec.body.append(row);
-      if (!overflow(body)) continue;
-      if (sec.body.children.length > 1) {
-        // The rest of this traque goes on a new sheet, under its name again.
-        row.remove();
-        newSheet();
-        sec = sectionFor(g, counts, true);
-        body.append(sec.el);
-        sec.body.append(row);
-      } else if (body.children.length > 1) {
-        // The name of a traque never stays alone at the bottom of a sheet.
-        sec.el.remove();
-        newSheet();
-        body.append(sec.el);
-      }
+  let list = newSheet();
+  for (const f of fields) {
+    const row = rowFor(f, counts);
+    body.append(row);
+    if (overflow(list) && body.children.length > 1) {
+      row.remove();
+      list = newSheet();
+      body.append(row);
     }
   }
+}
+
+/** The page of one traque: its map up close, then its fields with their numbers. */
+function traquePage(pages, orientation, g, groups, counts, title, date) {
+  const s = sheet(orientation, 'print-traque-sheet');
+  s.dataset.traque = g.code || '';
+  const sub = [g.day ? TEXT.dayName(g.day) : '', title, TEXT.printFieldCount(g.fields.length)].filter(Boolean).join('  ·  ');
+  const mapBox = el('div', 'print-mapbox grow');
+  const tableBox = el('div', 'print-traque-table');
+  const { table, body } = tableFor(counts);
+  tableBox.append(table);
+  const bounds = boundsOf(g.fields.map((f) => worldField(f.id)));
+  // A first footer for the room it takes; the real one follows once the map is known.
+  const first = footer(fitLayout(bounds, { w: PAGE[orientation].w - 20, h: MIN_MAP_MM }), [], g.fields, counts, true);
+  s.append(header(groupName(g), date, sub, g), mapBox, tableBox, first);
+  pages.append(s);
+  // As many fields as fit while the map keeps its height; the rest on the next sheet.
+  const rest = [];
+  for (const f of g.fields) {
+    if (rest.length) { rest.push(f); continue; }
+    const row = rowFor(f, counts);
+    body.append(row);
+    if (mapBox.clientHeight < MIN_MAP_MM * MM && body.children.length > 1) {
+      row.remove();
+      rest.push(f);
+    }
+  }
+  const box = { w: mapBox.clientWidth / MM, h: mapBox.clientHeight / MM };
+  const layout = fitLayout(bounds, box);
+  mapBox.append(buildMap(layout, groups, counts, g));
+  first.replaceWith(footer(layout, [], g.fields, counts, true));
+  if (rest.length) continuation(pages, orientation, g, rest, counts, title, date);
 }
 
 function fitPreview() {
@@ -513,6 +562,7 @@ function fitPreview() {
 export function renderPrintPages() {
   const pages = $('#printPages');
   pages.innerHTML = '';
+  // Measured at full size: the preview is scaled down only afterwards.
   pages.style.zoom = '';
   images = [];
   const groups = printGroups(WORLD.fields, state.fieldsData, picked);
@@ -520,22 +570,22 @@ export function renderPrintPages() {
   const title = $('#printTitle').value.trim() || TEXT.printDefaultTitle;
   const date = parseDateInput($('#printDate').value) || isoDate();
   const counts = chosenCounts();
-  const chosen = groups.flatMap((g) => g.fields.map((f) => worldField(f.id)));
-  const layout = chooseLayout(boundsOf(chosen));
-  const mPerPx = metresPerPixel(WORLD);
+  const chosen = groups.flatMap((g) => g.fields);
+  const layout = chooseLayout(boundsOf(chosen.map((f) => worldField(f.id))));
 
-  const territories = [...new Set(groups.flatMap((g) => g.fields.map((f) => TERRITORY_NAMES[f.territory])).filter(Boolean))];
-  const traqueCount = groups.filter((g) => g.number !== null).length;
-  const area = groups.reduce((a, g) => a + g.fields.reduce((b, f) => b + f.area, 0), 0);
-  const sub = [territories.join(', '), (traqueCount ? TEXT.printTraqueCount(traqueCount) + ', ' : '') + TEXT.printFieldCount(chosen.length) + ', ' + hectares(area, mPerPx)]
+  // The overview: all chosen traques on one map.
+  const days = [...new Set(groups.map((g) => g.day).filter((d) => d !== null))].map(TEXT.dayName);
+  const traqueCount = groups.filter((g) => g.code !== null).length;
+  const sub = [days.join(', '), (traqueCount ? TEXT.printTraqueCount(traqueCount) + ', ' : '') + TEXT.printFieldCount(chosen.length)]
     .filter(Boolean).join('  ·  ');
-
   const first = sheet(layout.orientation, 'print-map-sheet');
   const mapBox = el('div', 'print-mapbox');
-  mapBox.append(buildMap(layout, groups, counts));
-  first.append(header(title, date, sub), mapBox, footer(layout, groups, counts, mPerPx));
+  mapBox.append(buildMap(layout, groups, counts, null));
+  first.append(header(title, date, sub), mapBox, footer(layout, groups, chosen, counts, false));
   pages.append(first);
-  buildList(pages, layout.orientation, groups, counts, title, date);
+
+  // Then one page per traque.
+  for (const g of groups) traquePage(pages, layout.orientation, g, groups, counts, title, date);
 
   $('#printPageStyle').textContent = '@page{size:A4 ' + layout.orientation + ';margin:0}';
   fitPreview();
@@ -607,4 +657,3 @@ export function initPrint() {
   window.addEventListener('afterprint', restoreTitle);
   window.addEventListener('resize', () => { if (!$('#printView').hidden) fitPreview(); });
 }
-
