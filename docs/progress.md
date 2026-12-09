@@ -148,6 +148,10 @@ Bewust zo gelaten, voor later:
 - Eerst de nieuwe regels plakken en publiceren, dan pas samenvoegen. Anders weigert de database het traquenummer.
 - Op een gsm: zijn de nummers, kleuren en diertjes goed leesbaar in het veld?
 
+**Aangepast na de eerste test van Remi (09/12/2026)**
+
+- Geen vulling meer. Eén lijn rond de hele traque, ongeveer 6 m buiten de perceelsgrenzen en op elke zoom even dik. Velden die tegen elkaar liggen, krijgen samen één lijn; de grenzen ertussen zijn dun en zacht. Getekend als de velden verbreed met een SVG-lijn, met een masker dat het binnenste wegsnijdt, zonder extra bibliotheek.
+
 **Keuzes** (stopconditie: eenvoudigste veilige optie)
 
 - Een traque is een groep velden met hetzelfde nummer; de kleur volgt uit het nummer en wordt niet apart bewaard.

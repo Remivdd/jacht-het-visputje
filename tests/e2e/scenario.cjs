@@ -481,7 +481,9 @@ async function main() {
     await page.waitForTimeout(400);
     check(await text('#traqueG [data-traque="2"] text') === '2', 'traque 2 on the map');
     check(await page.getAttribute('#traqueG [data-traque="2"] circle', 'fill') === '#2563eb', 'traque 2 is blue');
-    check(await page.$eval('.field-shape[data-id="v11"]', (p) => p.classList.contains('in-traque')), 'field coloured as its traque');
+    check(await page.$eval('.field-shape[data-id="v11"]', (p) => p.classList.contains('in-traque')), 'field outlined in its traque colour');
+    check(await page.$eval('.field-shape[data-id="v11"]', (p) => !getComputedStyle(p).fill.includes('37, 99, 235')), 'a traque is not filled in with its colour');
+    check(await page.$('#traqueG .traque-ring[data-traque="2"] mask') !== null, 'one line around traque 2');
     await shot('traque');
     await page.click('#sheetClose');
     await page.waitForTimeout(400);

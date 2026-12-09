@@ -36,9 +36,14 @@ export function parseTraqueInput(text) {
   return isTraqueNumber(n) ? n : undefined;
 }
 
+/** The corners of a polygon given as "x,y x,y ...": [[x, y], ...]. */
+export function pointsOf(pts) {
+  return String(pts).trim().split(/\s+/).map((xy) => xy.split(',').map(Number));
+}
+
 /** Area of a polygon given as "x,y x,y ..." (shoelace formula), in map pixels. */
 export function polygonArea(pts) {
-  const p = String(pts).trim().split(/\s+/).map((xy) => xy.split(',').map(Number));
+  const p = pointsOf(pts);
   let twice = 0;
   for (let i = 0; i < p.length; i++) {
     const [x1, y1] = p[i];
@@ -46,6 +51,33 @@ export function polygonArea(pts) {
     twice += x1 * y2 - x2 * y1;
   }
   return Math.abs(twice) / 2;
+}
+
+// The line around a traque lies a little outside the field boundaries (TRAQUE_GAP map
+// pixels, about 6 m: one map pixel is about 0.6 m) and is TRAQUE_LINE screen pixels
+// thick at any zoom.
+export const TRAQUE_GAP = 10;
+export const TRAQUE_LINE = 3;
+
+/**
+ * The line is drawn as the fields widened by GAP plus the line, minus the fields widened
+ * by GAP: a stroke widens a shape by half its width on each side. This is the stroke
+ * width of the outer shape at a zoom of `scale` screen pixels per map pixel.
+ */
+export function ringStrokeWidth(scale) {
+  return 2 * (TRAQUE_GAP + TRAQUE_LINE / scale);
+}
+
+/** The box around some fields, with `margin` map pixels around it: { x, y, w, h }. */
+export function boundsOf(fields, margin = 0) {
+  let x1 = Infinity; let y1 = Infinity; let x2 = -Infinity; let y2 = -Infinity;
+  for (const f of fields) {
+    for (const [x, y] of pointsOf(f.pts)) {
+      x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x); y2 = Math.max(y2, y);
+    }
+  }
+  if (x1 === Infinity) return null;
+  return { x: x1 - margin, y: y1 - margin, w: x2 - x1 + 2 * margin, h: y2 - y1 + 2 * margin };
 }
 
 /**
