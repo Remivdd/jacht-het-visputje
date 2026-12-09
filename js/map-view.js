@@ -153,6 +153,14 @@ export function initMapView({ onTap }) {
   // onTap just opened. Swallow it here: nothing else listens for 'click' on the viewport.
   vp.addEventListener('click', (e) => e.stopPropagation());
 
+  // The map area never scrolls. A browser can still scroll a box with overflow:hidden,
+  // for example to bring a button or a focused field in a panel into view; after that
+  // every tap would land that far off. Put it straight back.
+  const main = vp.parentElement;
+  main.addEventListener('scroll', () => {
+    if (main.scrollTop || main.scrollLeft) main.scrollTo(0, 0);
+  });
+
   vp.addEventListener('wheel', (e) => {
     e.preventDefault();
     const r = vp.getBoundingClientRect();
