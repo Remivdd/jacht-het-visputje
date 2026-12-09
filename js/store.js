@@ -10,7 +10,10 @@ import {
   getDocsFromServer, terminate, clearIndexedDbPersistence,
 } from './firebase.js';
 
-const COLLECTIONS = ['fields', 'pins', 'drawings', 'water'];
+const COLLECTIONS = ['fields', 'pins', 'drawings', 'water', 'counts', 'countEntries'];
+// Collections that came later, with their own rules. Refused (rules not yet published),
+// they leave the rest of the app working: only counts with a date are missing then.
+const LATER_COLLECTIONS = ['counts', 'countEntries'];
 
 // Sync state per collection, plus the writes this page is still waiting for.
 const listState = Object.fromEntries(COLLECTIONS.map((name) => [name, { fromCache: true, hasPendingWrites: false, error: null }]));
@@ -52,7 +55,10 @@ function listen(name, toData, onData, onError) {
     delivered = true;
     onData(toData(snap));
   }, (err) => {
-    listState[name] = { ...listState[name], error: err.code || 'unknown' };
+    const later = LATER_COLLECTIONS.includes(name) && err.code === 'permission-denied';
+    listState[name] = later
+      ? { fromCache: false, hasPendingWrites: false, error: null }
+      : { ...listState[name], error: err.code || 'unknown' };
     emitStatus();
     onError(name, err);
   });
@@ -63,7 +69,7 @@ function listen(name, toData, onData, onError) {
  * fields and water as { id: data }, pins and drawings as [{ id, ...data }].
  * `onStatus({ fromCache, pendingWrites, error })` follows the state of the sync (SYN-03).
  */
-export function subscribe({ onFields, onPins, onDrawings, onWater, onError, onStatus }) {
+export function subscribe({ onFields, onPins, onDrawings, onWater, onCounts, onCountEntries, onError, onStatus }) {
   if (onStatus) statusHandler = onStatus;
   const asMap = (pick) => (snap) => {
     const map = {};
@@ -75,12 +81,9 @@ export function subscribe({ onFields, onPins, onDrawings, onWater, onError, onSt
   listen('pins', asList, onPins, onError);
   listen('drawings', asList, onDrawings, onError);
   listen('water', asMap((d) => d.notes || ''), onWater, onError);
+  listen('counts', asList, onCounts, onError);
+  listen('countEntries', asList, onCountEntries, onError);
   emitStatus();
-}
-
-/** Adds `delta` to a count on the server, so counts from two phones add up (CNT-04). */
-export function changeFieldCount(fieldId, species, delta) {
-  return track(setDoc(doc(db, 'fields', fieldId), { [species]: increment(delta), ...stamp() }, { merge: true }));
 }
 
 export function saveFieldNotes(fieldId, notes) {
@@ -90,6 +93,36 @@ export function saveFieldNotes(fieldId, notes) {
 /** Traque number 1 to 99, or null to take the field out of its traque (TRQ-01). */
 export function saveFieldTraque(fieldId, traque) {
   return track(setDoc(doc(db, 'fields', fieldId), { traque, ...stamp() }, { merge: true }));
+}
+
+/**
+ * Starts a count with a date (CNT-05). The id is known at once, also without a
+ * connection, so this phone can count in it straight away; `saved` is the write.
+ */
+export function startCount(name, date) {
+  const ref = doc(collection(db, 'counts'));
+  const saved = track(setDoc(ref, { name, date, status: 'open', createdAt: now(), createdBy: uid() }));
+  return { id: ref.id, saved };
+}
+
+/**
+ * Adds `delta` to what was counted on a field in a count. Increments, so counts from two
+ * phones add up (CNT-04). Count and field are sent every time: the first press creates
+ * the document, also offline.
+ */
+export function changeCountEntry(countId, fieldId, species, delta) {
+  return track(setDoc(doc(db, 'countEntries', countId + '_' + fieldId),
+    { count: countId, field: fieldId, [species]: increment(delta), ...stamp() }, { merge: true }));
+}
+
+/** Closes a count (CNT-08). After that nobody counts in it any more. */
+export function closeCount(countId) {
+  return track(updateDoc(doc(db, 'counts', countId), { status: 'closed', closedAt: now(), closedBy: uid(), ...stamp() }));
+}
+
+/** Opens a closed count again; only the beheerder may. */
+export function reopenCount(countId) {
+  return track(updateDoc(doc(db, 'counts', countId), { status: 'open', ...stamp() }));
 }
 
 export function saveWaterNotes(waterId, notes) {

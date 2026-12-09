@@ -464,6 +464,15 @@ main{
 .action-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
 #countersSection{margin-top:12px}
 #countersSection[hidden]{display:none}
+.counter-rows{display:flex;flex-direction:column;gap:7px}
+.counter-rows[hidden],.counters-none[hidden],.counters-for[hidden]{display:none}
+.counters-for{font-size:12.5px;font-weight:600;color:var(--accent-strong)}
+.counters-none{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;font-size:13.5px;color:var(--ink-dim);
+  background:var(--surface-2);border-radius:10px;padding:10px 12px;line-height:1.45;
+}
+/* Looking at a count without counting in it: no + and -. */
+#countersSection.readonly .stepper button{visibility:hidden}
 /* Without edit rights (role lid) the buttons for counting, pins and drawing are hidden. */
 body:not(.can-edit) .stepper button{visibility:hidden}
 body:not(.can-edit) .edit-only{display:none}
@@ -549,17 +558,61 @@ body:not(.is-admin) .admin-only{display:none}
 #countsPanel.show{display:block}
 #countsPanel h3{margin:0 0 4px;font-family:var(--font-display);font-size:17px;text-transform:uppercase;color:var(--accent-strong)}
 .panel-hint{margin:0 0 6px;font-size:12.5px;color:var(--ink-dim);line-height:1.45}
-.count-row{
-  display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;cursor:pointer;
-  border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--ink);font:inherit;
+.count-row{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.count-row.shown{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.count-row[data-status="open"] .count-meta{color:var(--accent-strong);font-weight:600}
+.count-main{
+  display:block;width:100%;text-align:left;padding:10px 12px;cursor:pointer;
+  border:none;background:none;color:var(--ink);font:inherit;
 }
-.count-row[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.count-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:0 12px 10px}
+.count-here{font-size:12.5px;font-weight:600;color:var(--accent-strong)}
 .count-name{font-weight:600;font-size:14.5px}
+.count-meta{font-size:12.5px;color:var(--ink-dim);margin-top:1px}
 .count-region{font-size:12.5px;color:var(--ink-dim);margin-top:1px}
 .count-totals{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-family:var(--font-mono);font-weight:600;font-size:14px}
 .count-total{display:flex;align-items:center;gap:5px}
 .mini-icon{width:20px;height:20px;border-radius:50%;padding:2px;fill:#fff;flex:0 0 auto}
 .count-state{font-size:12px;color:var(--accent-strong);margin-top:6px}
+/* small buttons in panels */
+.small-btn{
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;
+  padding:8px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;
+}
+.small-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.small-btn[hidden]{display:none}
+.button-row{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+#newCountBtn{width:100%;margin-top:4px}
+#newCountBtn[hidden]{display:none}
+.new-count{margin-top:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.new-count[hidden]{display:none}
+.new-count .notes-label{display:block;margin:6px 0 4px}
+.text-input{
+  width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;
+  background:var(--surface);color:var(--ink);font:inherit;font-size:15px;
+}
+/* while this phone counts in an open count, the Tellingen button has a dot */
+#countsToggle.counting::after{
+  content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
+  background:var(--danger);margin-left:7px;vertical-align:middle;
+}
+/* closing a count: the total of that day (CNT-08) */
+.count-summary{
+  position:absolute;inset:0;z-index:40;background:rgba(20,20,15,.35);
+  display:flex;align-items:center;justify-content:center;padding:16px;
+}
+.count-summary[hidden]{display:none}
+.count-summary-box{
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);
+  border-radius:14px;padding:16px 18px;width:min(360px, 100%);color:var(--ink);
+}
+.count-summary-box h3{margin:0 0 4px;font-family:var(--font-display);font-size:17px;text-transform:uppercase;color:var(--accent-strong)}
+.count-summary-name{font-weight:600;font-size:14.5px}
+.count-totals.big{font-size:20px;gap:8px 18px;margin:12px 0 6px}
+.count-totals.big .mini-icon{width:28px;height:28px;padding:3px}
+.count-label{display:none}
+.count-totals.big .count-label{display:inline;font-family:var(--font-body);font-size:13px;font-weight:600;color:var(--ink-dim)}
+.count-summary-box .panel-hint{margin-top:10px}
 #infoPanel{
   position:absolute;left:12px;bottom:64px;z-index:20;
   background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);

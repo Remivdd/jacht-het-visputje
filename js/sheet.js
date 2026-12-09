@@ -1,4 +1,6 @@
 // The field panel at the bottom: description, counts and the draw button (FLD, CNT).
+// The counters count in the open count of this phone (CNT-06). Without one, they show
+// the count that is on the map, without + and -.
 import { $ } from './dom.js';
 import { WORLD } from './world-data.js';
 import { state } from './state.js';
@@ -6,11 +8,14 @@ import { TEXT } from './texts.js';
 import { SPECIES, SPECIES_COLORS, TERRITORY_NAMES } from './config.js';
 import { countOf, countChange, nextCount } from './geometry.js';
 import { traqueOf, traqueColor, parseTraqueInput } from './traques.js';
+import { LEGACY_COUNT, formatDate } from './counts.js';
+import { activeCount } from './active-count.js';
+import { openCountsPanel } from './counts-panel.js';
 import { toast } from './toast.js';
 import { mayEdit, requireEdit } from './permissions.js';
 import { openDrawToolbar } from './drawings.js';
 import { reportFailure } from './feedback.js';
-import { changeFieldCount, saveFieldNotes, saveFieldTraque } from './store.js';
+import { changeCountEntry, saveFieldNotes, saveFieldTraque } from './store.js';
 
 export function onFieldTap(id) {
   if (state.mode !== 'view') return;
@@ -31,13 +36,47 @@ function openSheet(id) {
   $('#sheet').classList.add('show');
 }
 
-/** Shows the stored counts and description of a field in the panel. */
-export function fillSheetFromData(id) {
-  const d = state.fieldsData[id] || {};
+/**
+ * What the counters show: the open count of this phone, which can be counted in, or else
+ * the count shown on the map, only to look at. Null when neither.
+ */
+function counterSource() {
+  const active = activeCount();
+  if (active) {
+    return { label: TEXT.countingIn(active.name, formatDate(active.date)), entries: state.countEntries[active.id] || {}, editable: mayEdit() };
+  }
+  if (state.shownCount === LEGACY_COUNT) {
+    return { label: TEXT.countViewing(TEXT.legacyCountName), entries: state.fieldsData, editable: false };
+  }
+  const shown = state.counts.find((c) => c.id === state.shownCount);
+  if (shown) {
+    return { label: TEXT.countViewing(shown.name + ' · ' + formatDate(shown.date)), entries: state.countEntries[shown.id] || {}, editable: false };
+  }
+  return null;
+}
+
+function fillCounters(id) {
+  const source = counterSource();
+  $('#counterRows').hidden = !source;
+  $('#countersNone').hidden = Boolean(source);
+  $('#countersSection').classList.toggle('readonly', !source || !source.editable);
+  $('#countersFor').hidden = !source;
+  if (!source) {
+    $('#countersNoneText').textContent = mayEdit() ? TEXT.countNoneHere : TEXT.countNoneLid;
+    return;
+  }
+  $('#countersFor').textContent = source.label;
+  const d = source.entries[id] || {};
   SPECIES.forEach((k) => {
     const val = document.querySelector('.stepper[data-field="' + k + '"] .val');
     if (val) val.textContent = countOf(d, k);
   });
+}
+
+/** Shows the counts, traque and description of a field in the panel. */
+export function fillSheetFromData(id) {
+  const d = state.fieldsData[id] || {};
+  fillCounters(id);
   // Someone typing keeps what they typed; a change from elsewhere shows up afterwards (L7).
   const notes = $('#fieldNotes');
   if (document.activeElement !== notes) notes.value = d.notes || '';
@@ -82,17 +121,20 @@ function saveTraque() {
 
 function changeCount(species, delta) {
   const id = state.selectedFieldId;
-  const step = countChange((state.fieldsData[id] || {})[species], delta);
+  const count = activeCount();
+  if (!count) return;
+  const entry = (state.countEntries[count.id] || {})[id] || {};
+  const step = countChange(entry[species], delta);
   if (step === 0) return;
   const val = document.querySelector('.stepper[data-field="' + species + '"] .val');
-  val.textContent = nextCount(countOf(state.fieldsData[id], species), delta);
+  val.textContent = nextCount(countOf(entry, species), delta);
   // Without a connection this stays pending until it is back; the local copy already
   // has the new count, so the screen does not wait. If the change is refused, show
   // what is really stored again.
-  reportFailure(changeFieldCount(id, species, step), (e) => {
+  reportFailure(changeCountEntry(count.id, id, species, step), (e) => {
     if (state.selectedFieldId === id) fillSheetFromData(id);
     // A bewerker whose decrease is refused: the count would have gone below zero.
-    if (e.code === 'permission-denied' && step < 0 && mayEdit()) toast(TEXT.countConflict, 4500);
+    if (e.code === 'permission-denied' && step < 0 && mayEdit() && activeCount()) toast(TEXT.countConflict, 4500);
   });
 }
 
@@ -123,8 +165,13 @@ export function initSheet() {
 
   $('#sheetClose').onclick = closeSheet;
   $('#sheetAnimalsBtn').onclick = () => {
+    if (state.selectedFieldId) fillCounters(state.selectedFieldId);
     $('#countersSection').hidden = false;
     $('#sheetAnimalsBtn').classList.add('active');
+  };
+  $('#countersOpenPanel').onclick = () => {
+    closeSheet();
+    openCountsPanel();
   };
   // Saved when leaving the box or pressing enter; typing "12" does not save 1 first.
   $('#traqueInput').addEventListener('change', saveTraque);
@@ -138,7 +185,7 @@ export function initSheet() {
 
   document.querySelectorAll('.stepper button').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (!state.selectedFieldId || !mayEdit()) return;
+      if (!state.selectedFieldId || !mayEdit() || !activeCount()) return;
       changeCount(btn.parentElement.dataset.field, Number(btn.dataset.d));
     });
   });

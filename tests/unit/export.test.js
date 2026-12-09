@@ -4,7 +4,7 @@ import { EXPORT_COLLECTIONS, buildExport, exportFilename, exportCounts } from '.
 import { TEXT } from '../../js/texts.js';
 
 test('DAT_02_export_HoldsEveryCollectionOfTheApp', () => {
-  assert.deepEqual(EXPORT_COLLECTIONS, ['fields', 'pins', 'drawings', 'water', 'members']);
+  assert.deepEqual(EXPORT_COLLECTIONS, ['fields', 'pins', 'drawings', 'water', 'counts', 'countEntries', 'members']);
 });
 
 test('DAT_02_export_KeepsTheDataAsReadWithTimeAndProject', () => {
@@ -19,7 +19,9 @@ test('DAT_02_export_FileNameSortsByLocalDateAndTime', () => {
 });
 
 test('DAT_02_export_SaysWhatTheBackupHolds', () => {
-  const counts = exportCounts({ fields: { a: {}, b: {} }, pins: { p: {} }, drawings: {}, water: { w: {} }, members: { m: {}, n: {} } });
-  assert.deepEqual(counts, { fields: 2, pins: 1, drawings: 0, water: 1, members: 2 });
-  assert.equal(TEXT.exportContents(counts), '2 velden, 1 pin, 0 tekeningen, 1 vijver, 2 leden');
+  const counts = exportCounts({
+    fields: { a: {}, b: {} }, pins: { p: {} }, drawings: {}, water: { w: {} }, counts: { c: {} }, countEntries: { c_a: {}, c_b: {} }, members: { m: {}, n: {} },
+  });
+  assert.deepEqual(counts, { fields: 2, pins: 1, drawings: 0, water: 1, counts: 1, countEntries: 2, members: 2 });
+  assert.equal(TEXT.exportContents(counts), '2 velden, 1 pin, 0 tekeningen, 1 vijver, 1 telling, 2 getelde velden, 2 leden');
 });
