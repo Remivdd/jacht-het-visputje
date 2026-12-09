@@ -732,6 +732,78 @@ async function main() {
     check(!(await page.isVisible('.stepper[data-field="hazen"] button[data-d="1"]')), 'no counter buttons for a lid');
     await page.click('#sheetClose');
     await page.waitForTimeout(300);
+
+    // PRT-01: anyone, a lid too, picks whole traques or single fields to print.
+    const sheetOpen = () => page.$eval('#sheet', (el) => el.classList.contains('show'));
+    await page.click('#printToggle');
+    check(await page.isVisible('#printBar') && !(await page.isVisible('#countsToggle')), 'choosing what to print hides the other map buttons');
+    check(/Tik de velden aan/.test(await text('#printBarHint')) && await page.isDisabled('#printNext'), 'nothing chosen yet, no pages yet');
+    await page.click('.print-chip[data-traque="2"]');
+    await waitForText('#printBarHint', /^1 veld gekozen/);
+    await page.click('.print-chip[data-traque="1"]');
+    await waitForText('#printBarHint', /^3 velden gekozen/);
+    check(await page.getAttribute('.print-chip[data-traque="1"]', 'aria-pressed') === 'true', 'a whole traque is chosen with one tap');
+    await page.waitForTimeout(700);
+    await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 330 });
+    await tapWorld(FIELD.x, FIELD.y);
+    await waitForText('#printBarHint', /^2 velden gekozen/);
+    check(!(await sheetOpen()), 'a tap while choosing does not open the field panel');
+    check(await page.getAttribute('.print-chip[data-traque="2"]', 'aria-pressed') === 'false', 'a field taken out of its traque');
+    await tapWorld(FIELD.x, FIELD.y);
+    await waitForText('#printBarHint', /^3 velden gekozen/);
+    check(await page.$eval('.field-shape[data-id="' + FIELD.id + '"]', (p) => p.classList.contains('print-pick')), 'a chosen field stands out on the map');
+    await shot('afdrukken-kiezen');
+
+    // PRT-02: the pages: the map around the chosen fields, then the fields per traque.
+    await page.click('#printNext');
+    await page.waitForSelector('#printView .print-map', { timeout: 8000 });
+    await page.waitForTimeout(800);
+    const sheets = await page.$$eval('.print-sheet', (all) => all.map((x) => x.className));
+    check(sheets.length >= 2 && /print-map-sheet/.test(sheets[0]) && /print-list/.test(sheets[1]), 'a map sheet, then the list: ' + sheets.join(' | '));
+    check(await page.$('.print-map image') !== null, 'the printed map has the aerial photo');
+    const numbers = await page.$$eval('.print-number', (all) => all.map((n) => n.dataset.traque).sort());
+    check(numbers.includes('1') && numbers.includes('2'), 'traque numbers on the printed map: ' + numbers);
+    check(await page.$('.print-map .traque-ring[data-traque="1"] mask') !== null, 'the line around the traque on paper too');
+    const labels = await page.$$eval('.print-field-label', (all) => all.map((n) => n.dataset.label).sort());
+    check(labels.join() === '1a,1b', 'chosen fields labelled 1a, 1b; the only field of traque 2 carries just its number: ' + labels);
+    check(await page.$$eval('.print-arrow', (a) => a.length) >= 1 && await page.$$eval('.print-dot', (a) => a.length) >= 1, 'arrows and dots on the printed map');
+    check(await page.$$eval('.print-pin', (a) => a.length) >= 1, 'pins on the printed map');
+    const groupsOnList = await page.$$eval('.print-group', (all) => all.map((g) => g.dataset.traque));
+    check(groupsOnList.join() === '1,2', 'the list goes traque by traque: ' + groupsOnList);
+    check(await page.$$eval('.print-group tbody tr', (r) => r.length) === 3, 'one row per chosen field');
+    check(/Gezien door een lid/.test(await text('.print-group tr[data-id="' + FIELD.id + '"] .print-notes')), 'the description of the field is printed');
+    check(/maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag/.test(await text('.print-map-sheet .print-date')), 'the date with its weekday');
+    // The count on the map is printed along; it can be left out.
+    check(await page.inputValue('#printCountSel') !== '' && await page.$$eval('.print-badge', (b) => b.length) >= 1, 'the count on the map is printed along');
+    await shot('afdrukken-voorbeeld');
+    await page.selectOption('#printCountSel', '');
+    await page.waitForTimeout(300);
+    check(await page.$('.print-badge') === null && await page.$('.print-group th.print-num') === null, 'printing without the count');
+    await page.fill('#printTitle', 'Jachtdag 13 december');
+    await page.press('#printTitle', 'Tab');
+    await page.waitForTimeout(300);
+    check(await text('.print-map-sheet .print-title') === 'Jachtdag 13 december', 'own title on the printed page');
+    // The browser's print window, with the title and date as the name of the pdf.
+    await page.evaluate(() => { window.print = () => { globalThis.__printedAs = document.title; }; });
+    await page.click('#printGo');
+    await page.waitForFunction(() => globalThis.__printedAs, null, { timeout: 20000 }).catch(() => {});
+    const printedAs = await page.evaluate(() => globalThis.__printedAs);
+    check(/^Jachtdag 13 december \d{2}-\d{2}-\d{4}$/.test(printedAs || ''), 'pdf named after title and date: ' + printedAs);
+    await page.waitForTimeout(1200);
+    check(await page.title() === 'Jacht Het Visputje', 'the page title is back after printing');
+    // On paper: one A4 page per sheet, without the buttons.
+    const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+    fs.writeFileSync(path.join(outDir, 'afdruk.pdf'), pdf);
+    const pdfPages = (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+    check(pdfPages === sheets.length, 'pdf has ' + pdfPages + ' pages for ' + sheets.length + ' sheets');
+    await page.click('#printBack');
+    check(await page.isVisible('#printBar') && await page.isHidden('#printView'), 'back to choosing, the choice kept');
+    await page.click('#printCancel');
+    check(await page.$('.field-shape.print-pick') === null && await page.isVisible('#countsToggle'), 'cancel clears the choice and brings back the map buttons');
+    await tapWorld(FIELD.x, FIELD.y);
+    check(await sheetOpen(), 'after printing a tap opens the field panel again');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(300);
     await signOut();
 
     // DAT-02: the beheerder makes a backup, with the data straight from the server.

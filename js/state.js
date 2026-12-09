@@ -4,7 +4,7 @@ import { DEFAULT_DRAW_COLOR } from './config.js';
 export const state = {
   // Map view: world coordinates are drawn at (x * scale + tx, y * scale + ty).
   scale: 1, tx: 0, ty: 0, minScale: 1, maxScale: 8,
-  // Map mode, see docs/flow.md section 1: view | pin-new | draw-dot | draw-arrow
+  // Map mode, see docs/flow.md section 1: view | pin-new | draw-dot | draw-arrow | print-select
   mode: 'view',
   drawColor: DEFAULT_DRAW_COLOR,
   selectedFieldId: null,

@@ -10,9 +10,9 @@
 | 3. Beveiliging | klaar, te reviewen; **uitrollen door Remi** | Zie hieronder, en de stappen in de README |
 | Veiligheidscontrole 3 | klaar | Geen kwetsbaarheden; twee kleine verstevigingen |
 | 7. Traques en tellingen tonen | klaar, online sinds 09/12/2026 | Zie hieronder |
-| 8. Tellingen per datum | klaar, te reviewen; **regels plakken door Remi** | Zie hieronder |
+| 8. Tellingen per datum | klaar, online sinds 09/12/2026 | Zie hieronder |
 | Veiligheidscontrole 8 | klaar | Geen kwetsbaarheden; één kleine aanpassing |
-| 9. Afdrukken naar pdf | niet gestart | Volgende |
+| 9. Afdrukken naar pdf | klaar, te reviewen | Zie hieronder. Geen nieuwe databaseregels nodig |
 | 4. Gegevens veilig | niet gestart | Na 7 tot 9, op vraag van Remi |
 | 5. Offline app | niet gestart | |
 | 6. Open punten | niet gestart | |
@@ -189,6 +189,33 @@ Bewust zo gelaten, voor later:
 - Welke telling een toestel telt, staat op dat toestel (localStorage), niet in de database. Afmelden wist het.
 - Een lege naam wordt "Telling" met de datum. Naam en datum aanpassen na het starten kan niet; een telling verwijderen ook niet, tot de prullenbak er is.
 - Opnieuw openen mag alleen de beheerder, zodat een afgesloten telling niet ongemerkt verandert.
+
+## Mijlpaal 9: afdrukken naar pdf (09/12/2026)
+
+**Wat er veranderde**
+
+- Een knop "Afdrukken" naast Legende en Tellingen. Je kiest velden op de kaart, of een hele traque met één knop (PRT-01). Iedereen kan afdrukken, ook een lid.
+- "Voorbeeld" toont de pagina's op het scherm, met titel, datum en een telling om mee te drukken of weg te laten. "Afdrukken of pdf" opent het afdrukvenster van de browser; daar kies je "Opslaan als PDF" (PRT-02).
+- Pagina 1 is de kaart: de luchtfoto rond de gekozen velden, de traques met hun lijn en nummer, een label per veld (1a, 1b), pijlen, bolletjes, pinnen, straatnamen, een legende, een schaalbalk en het noorden. Daarna de velden per traque, met gewas, oppervlakte, jachtgebied en beschrijving, over zoveel pagina's als nodig.
+- Nieuwe modules: `js/print-layout.js` (rekenwerk: uitsnede, schaal, labels, schaalbalk, met tests) en `js/print.js` (kiezen, de pagina's, afdrukken). Geen nieuwe collectie en geen nieuwe databaseregels: afdrukken leest alleen.
+
+**Hoe gecontroleerd**
+
+- 61 unit tests (nieuw: uitsnede en richting van het blad, schaalbalk, labels per traque, hectaren, weekdag, naam van de pdf).
+- De browsertest in drie standen zonder problemen; tegen de emulators 35 stappen. Nieuw, als lid: een hele traque kiezen, een veld weglaten en terugnemen, het voorbeeld met kaart en lijst, met en zonder telling, een eigen titel, het afdrukvenster, en een pdf met één A4 per pagina.
+- Apart nagekeken: 70 velden met lange beschrijvingen lopen netjes door over vier lijstpagina's, zonder afgesneden rijen. Een pdf van een gewone jachtdag is 2 tot 3 MB, klein genoeg voor WhatsApp of mail.
+
+**Eerst nakijken door een mens**
+
+- Op een gsm en een computer: kies twee traques, open het voorbeeld en bewaar als pdf. Kijk of de luchtfoto, de lijnen en de pijlen erop staan.
+- Op een iPhone werkt afdrukken in Safari. Vanuit de app op het beginscherm kon dat bij oudere iOS-versies niet; open dan de link in Safari.
+
+**Keuzes** (stopconditie: eenvoudigste veilige optie)
+
+- De pdf maakt de browser zelf, met zijn afdrukvenster. Geen extra bibliotheek en niets dat naar een server gaat.
+- Het blad is A4. Liggend of staand kiest de app volgens de vorm van de gekozen velden; de lijstpagina's volgen dezelfde richting.
+- Op de kaart staan alle traques in beeld, maar labels en aantallen alleen op de gekozen velden. Wat errond ligt, is iets bleker.
+- De beschrijving van pinnen staat niet op de afdruk, alleen hun icoon en de legende.
 
 ## Veiligheidscontrole na mijlpaal 8 (09/12/2026)
 

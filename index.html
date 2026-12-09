@@ -16,6 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="Visputje">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/app.css">
+<style id="printPageStyle"></style>
 
 <header>
   <div class="titlebar">
@@ -78,6 +79,18 @@
   <div class="map-buttons">
     <button type="button" class="pill-btn" id="infoToggle">Legende</button>
     <button type="button" class="pill-btn" id="countsToggle">Tellingen</button>
+    <button type="button" class="pill-btn" id="printToggle">Afdrukken</button>
+  </div>
+  <div class="print-bar" id="printBar" hidden>
+    <div class="print-bar-title">Afdrukken</div>
+    <div class="panel-hint" id="printBarHint" aria-live="polite"></div>
+    <div class="print-chips" id="printChips"></div>
+    <div class="panel-hint" id="printNoTraques" hidden>Er zijn nog geen traques. Tik de velden aan.</div>
+    <div class="button-row">
+      <button type="button" class="small-btn" id="printClear">Wissen</button>
+      <button type="button" class="small-btn" id="printCancel">Annuleren</button>
+      <button type="button" class="small-btn primary" id="printNext">Voorbeeld</button>
+    </div>
   </div>
   <div id="countsPanel">
     <h3>Tellingen</h3>
@@ -190,6 +203,22 @@
     <p id="authMessageText">Even geduld...</p>
     <button type="button" class="action-btn" id="authMessageSignOut" hidden>Afmelden</button>
   </div>
+</div>
+
+<div id="printView" hidden>
+  <div class="print-tools">
+    <div class="print-tools-row">
+      <button type="button" class="small-btn" id="printBack">&larr; Terug</button>
+      <button type="button" class="small-btn primary" id="printGo">Afdrukken of pdf</button>
+    </div>
+    <div class="print-tools-row print-options">
+      <label class="print-option">Titel <input class="text-input" id="printTitle" type="text" maxlength="60" placeholder="Jachtdag" autocomplete="off"></label>
+      <label class="print-option">Datum <input class="text-input" id="printDate" type="date"></label>
+      <label class="print-option">Telling <select class="text-input" id="printCountSel"></select></label>
+    </div>
+    <p class="panel-hint">Voor een pdf kies je in het afdrukvenster "Opslaan als PDF". Eerst de kaart, daarna de velden per traque.</p>
+  </div>
+  <div id="printPages"></div>
 </div>
 
 <svg width="0" height="0" style="position:absolute">

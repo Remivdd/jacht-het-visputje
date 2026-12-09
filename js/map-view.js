@@ -6,6 +6,7 @@ import { TERRITORY_NAMES } from './config.js';
 import { zoomAround, screenToWorld as toWorld, keepCenterOnResize } from './geometry.js';
 import { updateMeMarker } from './geo.js';
 import { updateTraqueLines } from './map-render.js';
+import { boundsOf } from './traques.js';
 
 const viewport = () => $('#viewport');
 const worldEl = () => $('#world');
@@ -43,9 +44,10 @@ export function fitToViewport() {
   applyTransform();
 }
 
-function fitBounds(b, pad = 0.12) {
+// `below` screen pixels at the bottom stay free, for example for a bar over the map.
+function fitBounds(b, pad = 0.12, below = 0) {
   const vw = viewport().clientWidth;
-  const vh = viewport().clientHeight;
+  const vh = Math.max(100, viewport().clientHeight - below);
   const bw = b.x1 - b.x0;
   const bh = b.y1 - b.y0;
   const s = Math.min(vw / (bw * (1 + pad * 2)), vh / (bh * (1 + pad * 2)));
@@ -56,6 +58,12 @@ function fitBounds(b, pad = 0.12) {
     state.tx = vw / 2 - cx * state.scale;
     state.ty = vh / 2 - cy * state.scale;
   });
+}
+
+/** Shows these fields (WORLD.fields entries) above `below` free pixels at the bottom. */
+export function flyToFields(fields, below = 0) {
+  const b = boundsOf(fields);
+  if (b) fitBounds({ x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h }, 0.15, below);
 }
 
 export function flyToTerritory(id) {

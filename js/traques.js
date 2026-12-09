@@ -55,17 +55,18 @@ export function polygonArea(pts) {
 
 // The line around a traque lies a little outside the field boundaries (TRAQUE_GAP map
 // pixels, about 6 m: one map pixel is about 0.6 m) and is TRAQUE_LINE screen pixels
-// thick at any zoom.
+// thick at any zoom. On paper the line is a little thicker (TRAQUE_PRINT_LINE CSS pixels).
 export const TRAQUE_GAP = 10;
 export const TRAQUE_LINE = 2;
+export const TRAQUE_PRINT_LINE = 2.6;
 
 /**
  * The line is drawn as the fields widened by GAP plus the line, minus the fields widened
  * by GAP: a stroke widens a shape by half its width on each side. This is the stroke
  * width of the outer shape at a zoom of `scale` screen pixels per map pixel.
  */
-export function ringStrokeWidth(scale) {
-  return 2 * (TRAQUE_GAP + TRAQUE_LINE / scale);
+export function ringStrokeWidth(scale, line = TRAQUE_LINE) {
+  return 2 * (TRAQUE_GAP + line / scale);
 }
 
 /** The box around some fields, with `margin` map pixels around it: { x, y, w, h }. */
