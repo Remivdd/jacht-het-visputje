@@ -5,6 +5,7 @@ import { WORLD } from './world-data.js';
 import { state } from './state.js';
 import { SPECIES, SPECIES_COLORS, PIN_COLOR, PIN_TYPES } from './config.js';
 import { hasCounts, countOf, arrowHead, badgeOffsets } from './geometry.js';
+import { traqueOf, traqueColor, traqueTextColor, traqueGroups } from './traques.js';
 
 function imageLayer(tiles) {
   const g = svgEl('g');
@@ -62,6 +63,7 @@ export function renderWorld() {
   svg.appendChild(fieldsG);
 
   // Dynamic layers, filled by the render functions below. Order = drawing order.
+  svg.appendChild(svgEl('g', { id: 'traqueG' }));
   svg.appendChild(svgEl('g', { id: 'badgesG' }));
   svg.appendChild(svgEl('g', { id: 'pinsG' }));
   svg.appendChild(svgEl('g', { id: 'drawG' }));
@@ -72,11 +74,34 @@ export function renderWorld() {
   worldEl.appendChild(svg);
 }
 
-/** Marks fields that have a count with an orange outline. */
+/**
+ * Colours the fields of a traque (TRQ-02), and marks fields that have a count with an
+ * orange outline.
+ */
 export function refreshFieldOutlines() {
   document.querySelectorAll('.field-shape').forEach((p) => {
     const fd = state.fieldsData[p.dataset.id];
     p.classList.toggle('has-data', !!(fd && hasCounts(fd)));
+    const color = traqueColor(traqueOf(fd));
+    p.classList.toggle('in-traque', color !== null);
+    if (color) p.style.setProperty('--traque', color);
+    else p.style.removeProperty('--traque');
+  });
+}
+
+/** The number of each traque once, in a circle of its colour, on its largest field. */
+export function renderTraques() {
+  const g = document.getElementById('traqueG');
+  if (!g) return;
+  g.innerHTML = '';
+  traqueGroups(WORLD.fields, state.fieldsData).forEach((t) => {
+    const grp = svgEl('g', { class: 'traque-badge', transform: 'translate(' + t.label.x + ',' + t.label.y + ')' });
+    grp.dataset.traque = t.number;
+    grp.appendChild(svgEl('circle', { r: 30, class: 'traque-circle', fill: t.color }));
+    const text = svgEl('text', { class: 'traque-text', 'font-size': '30', fill: traqueTextColor(t.color) });
+    text.textContent = t.number;
+    grp.appendChild(text);
+    g.appendChild(grp);
   });
 }
 

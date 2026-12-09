@@ -58,6 +58,9 @@ export const TEXT = {
   dot: 'Bolletje',
   arrowTapEnd: 'Tik nu op het eindpunt van de pijl',
 
+  traqueInvalid: 'Kies een traquenummer van 1 tot 99, of maak het vak leeg.',
+  traqueSaved: (n) => (n === null ? 'Veld zit in geen traque meer' : 'Veld zit in traque ' + n),
+
   pond: 'Vijver',
   pondPlaceholder: 'bv. naam, diepte, opmerkingen...',
 

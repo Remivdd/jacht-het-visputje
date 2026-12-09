@@ -43,10 +43,7 @@
     <button class="opt" id="optArrow" data-mode="draw-arrow">↗ Pijl</button>
     <button class="opt" id="optDot" data-mode="draw-dot">● Bolletje</button>
     <div class="sep"></div>
-    <span class="swatch" data-color="#dc2626" style="background:#dc2626"></span>
-    <span class="swatch" data-color="#2563eb" style="background:#2563eb"></span>
-    <span class="swatch" data-color="#16a34a" style="background:#16a34a"></span>
-    <span class="swatch" data-color="#eab308" style="background:#eab308"></span>
+    <span class="swatches" id="drawSwatches"></span>
     <div class="sep"></div>
     <button class="opt" id="closeDraw">Klaar</button>
   </div>
@@ -83,13 +80,14 @@
     <h3>Legende</h3>
     <div class="legend-row"><div class="legend-swatch" style="background:#4d6b50"></div> Veld van de jacht (luchtfoto)</div>
     <div class="legend-row"><div class="legend-swatch" style="background:#9a9a92"></div> Buiten de jacht (grijs)</div>
-    <div class="legend-row"><div class="legend-swatch" style="background:#d97706;border-radius:50%"></div> Aantal hazen</div>
-    <div class="legend-row"><div class="legend-swatch" style="background:#0f766e;border-radius:50%"></div> Aantal patrijzen</div>
-    <div class="legend-row"><div class="legend-swatch" style="background:#7c3aed;border-radius:50%"></div> Aantal fazanten</div>
+    <div class="legend-row"><span class="legend-traques" id="legendTraques"></span> Traque 1, 2, 3, 4, daarna opnieuw dezelfde kleuren</div>
+    <div class="legend-row"><svg class="legend-icon" viewBox="0 0 24 24" style="background:#d97706"><use href="#ico-haas"/></svg> Aantal hazen (als een telling getoond wordt)</div>
+    <div class="legend-row"><svg class="legend-icon" viewBox="0 0 24 24" style="background:#0f766e"><use href="#ico-patrijs"/></svg> Aantal patrijzen</div>
+    <div class="legend-row"><svg class="legend-icon" viewBox="0 0 24 24" style="background:#7c3aed"><use href="#ico-fasant"/></svg> Aantal fazanten</div>
     <div class="legend-row"><div class="legend-swatch" style="background:#2b6fa3"></div> Vijver (tik erop voor notities)</div>
     <div class="legend-row"><div class="legend-swatch" style="background:#e6197a;border-radius:50%"></div> Pin (opmerking, voederton, hoogzit, gevaar)</div>
     <div class="legend-row"><div class="legend-swatch" style="background:#ff6600;border-radius:50%"></div> Jouw locatie</div>
-    <div class="legend-row" style="margin-top:8px;color:var(--ink-dim)">Tik een veld aan om het te bekijken, te tekenen of dieren toe te voegen.</div>
+    <div class="legend-row" style="margin-top:8px;color:var(--ink-dim)">Tik een veld aan om het te bekijken, er een traquenummer aan te geven, te tekenen of te tellen.</div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -101,6 +99,12 @@
         <div class="sheet-sub" id="sheetSub"></div>
       </div>
       <button class="sheet-close" id="sheetClose">&times;</button>
+    </div>
+    <div class="traque-row">
+      <span class="traque-dot" id="traqueDot" hidden></span>
+      <label class="traque-label" for="traqueInput">Traque</label>
+      <input id="traqueInput" class="traque-input" type="text" inputmode="numeric" maxlength="2" placeholder="geen" autocomplete="off">
+      <span class="traque-help edit-only">Nummer van 1 tot 99. Velden met hetzelfde nummer vormen één traque.</span>
     </div>
     <div class="notes-label">Beschrijving</div>
     <textarea class="notes-field" id="fieldNotes" placeholder="bv. eigenaar, bijzonderheden..."></textarea>

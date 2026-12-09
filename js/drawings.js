@@ -7,6 +7,7 @@ import { setMode } from './mode.js';
 import { mayEdit, requireEdit } from './permissions.js';
 import { reportFailure } from './feedback.js';
 import { createDrawing, removeDrawing } from './store.js';
+import { DRAW_COLORS } from './config.js';
 
 export function addDrawing(type, points) {
   if (!mayEdit()) return;
@@ -52,7 +53,12 @@ function syncToolbarUI() {
   });
 }
 
-export function openDrawToolbar() {
+/**
+ * Opens the drawing toolbar. `color` preselects a colour, for example the colour of the
+ * traque of the field the drawing starts from (TRQ-03).
+ */
+export function openDrawToolbar(color) {
+  if (DRAW_COLORS.includes(color)) state.drawColor = color;
   $('#drawToolbar').classList.add('show');
   setMode('draw-dot');
   syncToolbarUI();
@@ -69,9 +75,16 @@ function stopDrawing() {
 }
 
 export function initDrawings() {
+  for (const color of DRAW_COLORS) {
+    const sw = document.createElement('span');
+    sw.className = 'swatch';
+    sw.dataset.color = color;
+    sw.style.background = color;
+    $('#drawSwatches').append(sw);
+  }
   $('#fabDraw').onclick = () => {
     if ($('#drawToolbar').classList.contains('show')) { stopDrawing(); return; }
-    requireEdit(openDrawToolbar);
+    requireEdit(() => openDrawToolbar());
   };
   $('#optArrow').onclick = () => { cancelArrowPoint(); setMode('draw-arrow'); syncToolbarUI(); };
   $('#optDot').onclick = () => { cancelArrowPoint(); setMode('draw-dot'); syncToolbarUI(); };

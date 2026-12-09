@@ -5,11 +5,12 @@ import { state } from './state.js';
 import { TEXT } from './texts.js';
 import { SPECIES, SPECIES_COLORS, TERRITORY_NAMES } from './config.js';
 import { countOf, countChange, nextCount } from './geometry.js';
+import { traqueOf, traqueColor, parseTraqueInput } from './traques.js';
 import { toast } from './toast.js';
 import { mayEdit, requireEdit } from './permissions.js';
 import { openDrawToolbar } from './drawings.js';
 import { reportFailure } from './feedback.js';
-import { changeFieldCount, saveFieldNotes } from './store.js';
+import { changeFieldCount, saveFieldNotes, saveFieldTraque } from './store.js';
 
 export function onFieldTap(id) {
   if (state.mode !== 'view') return;
@@ -40,6 +41,13 @@ export function fillSheetFromData(id) {
   // Someone typing keeps what they typed; a change from elsewhere shows up afterwards (L7).
   const notes = $('#fieldNotes');
   if (document.activeElement !== notes) notes.value = d.notes || '';
+  const traque = traqueOf(d);
+  const input = $('#traqueInput');
+  if (document.activeElement !== input) input.value = traque === null ? '' : String(traque);
+  input.dataset.saved = traque === null ? '' : String(traque);
+  input.disabled = !mayEdit();
+  $('#traqueDot').hidden = traque === null;
+  if (traque !== null) $('#traqueDot').style.background = traqueColor(traque);
 }
 
 function saveNotes() {
@@ -48,6 +56,28 @@ function saveNotes() {
   const notes = $('#fieldNotes').value;
   if (((state.fieldsData[id] || {}).notes || '') === notes) return;
   reportFailure(saveFieldNotes(id, notes));
+}
+
+/** Saves the traque number when it changed and is valid (TRQ-01). */
+function saveTraque() {
+  const id = state.selectedFieldId;
+  if (!id || !mayEdit()) return;
+  const input = $('#traqueInput');
+  const wanted = parseTraqueInput(input.value);
+  if (wanted === undefined) {
+    toast(TEXT.traqueInvalid, 3500);
+    input.value = input.dataset.saved || '';
+    return;
+  }
+  // Leaving the box and closing the panel both save: only the first one writes.
+  const text = wanted === null ? '' : String(wanted);
+  input.value = text;
+  if (text === input.dataset.saved) return;
+  input.dataset.saved = text;
+  reportFailure(saveFieldTraque(id, wanted), () => {
+    if (state.selectedFieldId === id) fillSheetFromData(id);
+  });
+  toast(TEXT.traqueSaved(wanted));
 }
 
 function changeCount(species, delta) {
@@ -68,6 +98,7 @@ function changeCount(species, delta) {
 
 export function closeSheet() {
   saveNotes();
+  saveTraque();
   $('#sheet').classList.remove('show');
   state.selectedFieldId = null;
   document.querySelectorAll('.field-shape.selected').forEach((p) => p.classList.remove('selected'));
@@ -95,9 +126,14 @@ export function initSheet() {
     $('#countersSection').hidden = false;
     $('#sheetAnimalsBtn').classList.add('active');
   };
+  // Saved when leaving the box or pressing enter; typing "12" does not save 1 first.
+  $('#traqueInput').addEventListener('change', saveTraque);
+  $('#traqueInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
   $('#sheetDrawBtn').onclick = () => requireEdit(() => {
+    // Arrows drawn from a field in a traque get the colour of that traque (TRQ-03).
+    const color = traqueColor(traqueOf(state.fieldsData[state.selectedFieldId]));
     closeSheet();
-    openDrawToolbar();
+    openDrawToolbar(color);
   });
 
   document.querySelectorAll('.stepper button').forEach((btn) => {

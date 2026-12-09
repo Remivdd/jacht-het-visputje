@@ -21,4 +21,8 @@ export const PIN_TYPES = {
   gevaar: { label: 'Gevaar', icon: 'ico-gevaar' },
 };
 
-export const DEFAULT_DRAW_COLOR = '#dc2626';
+// Drawing colours: red, blue, green, yellow (DRW-02). Traques take them in this order
+// (TRQ-02). Stored as `color` on documents in `drawings`.
+export const DRAW_COLORS = ['#dc2626', '#2563eb', '#16a34a', '#eab308'];
+
+export const DEFAULT_DRAW_COLOR = DRAW_COLORS[0];
