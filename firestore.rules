@@ -4,7 +4,7 @@ rules_version = '2';
 //
 // Default deny: only what is allowed below is possible. Roles are in members/{uid}:
 //   lid        read everything, write field and pond notes
-//   bewerker   also counts, pins and drawings
+//   bewerker   also counts, traque numbers, pins and drawings
 //   beheerder  also members, and deleting fields and pond notes
 //
 // Tested in tests/rules/ against the Firestore emulator (npm run test:rules).
@@ -81,6 +81,11 @@ service cloud.firestore {
       return incoming().updatedBy == request.auth.uid && isText(incoming().updatedAt, 40);
     }
 
+    // Order in which fields are hunted (TRQ-01): 1 to 99, or empty.
+    function isTraque(value) {
+      return value == null || (value is int && value >= 1 && value <= 99);
+    }
+
     function isPinType(value) {
       return value in ['opmerking', 'voederton', 'hoogzit', 'gevaar'];
     }
@@ -102,11 +107,12 @@ service cloud.firestore {
       allow read: if isMember();
       allow create, update: if isMember()
         && fieldId.matches('v[0-9]{1,5}')
-        && changedKeys().hasOnly(['hazen', 'patrijzen', 'fazanten', 'notes', 'updatedAt', 'updatedBy'])
+        && changedKeys().hasOnly(['hazen', 'patrijzen', 'fazanten', 'traque', 'notes', 'updatedAt', 'updatedBy'])
         && (!changes('hazen') || isCount(incoming().hazen))
         && (!changes('patrijzen') || isCount(incoming().patrijzen))
         && (!changes('fazanten') || isCount(incoming().fazanten))
         && (!changes('notes') || isText(incoming().notes, 2000))
+        && (!changes('traque') || isTraque(incoming().get('traque', null)))
         && isStamped()
         // Members without edit rights may only change the description.
         && (isEditor() || changedKeys().hasOnly(['notes', 'updatedAt', 'updatedBy']));

@@ -126,6 +126,27 @@ test('DAT_03_rules_OlderDocumentsWithOtherKeysStayEditable', async () => {
   await assertFails(setDoc(doc(as('beheerderUid'), 'fields', 'v11'), { extra: 1, ...stamp('beheerderUid') }, { merge: true }));
 });
 
+test('TRQ_01_rules_BewerkerGivesAFieldATraqueNumberOrRemovesIt', async () => {
+  const db = as('bewerkerUid');
+  const set = (traque) => setDoc(doc(db, 'fields', 'v11'), { traque, ...stamp('bewerkerUid') }, { merge: true });
+  await assertSucceeds(set(1));
+  await assertSucceeds(set(99));
+  await assertSucceeds(set(null));
+  await assertSucceeds(setDoc(doc(db, 'fields', 'v12'), { traque: 3, ...stamp('bewerkerUid') }, { merge: true }));
+  for (const wrong of [0, 100, -1, 2.5, '3', true, [1], { n: 1 }]) await assertFails(set(wrong));
+  const after = (await getDoc(doc(db, 'fields', 'v11'))).data();
+  if (after.traque !== null || after.hazen !== 2) throw new Error('unexpected field ' + JSON.stringify(after));
+});
+
+test('TRQ_04_rules_OnlyEditorsSetTraqueNumbers', async () => {
+  await assertFails(setDoc(doc(as('lidUid'), 'fields', 'v11'), { traque: 2, ...stamp('lidUid') }, { merge: true }));
+  await assertFails(setDoc(doc(as('lidUid'), 'fields', 'v11'), { traque: 2, notes: 'x', ...stamp('lidUid') }, { merge: true }));
+  await assertFails(setDoc(doc(as(null), 'fields', 'v11'), { traque: 2 }, { merge: true }));
+  await assertSucceeds(setDoc(doc(as('beheerderUid'), 'fields', 'v11'), { traque: 2, ...stamp('beheerderUid') }, { merge: true }));
+  // A lid can still change the notes of a field that has a traque.
+  await assertSucceeds(setDoc(doc(as('lidUid'), 'fields', 'v11'), { notes: 'Traque 2', ...stamp('lidUid') }, { merge: true }));
+});
+
 test('FLD_01_rules_OnlyFieldsAndPondsFromTheMap', async () => {
   const db = as('beheerderUid');
   await assertFails(setDoc(doc(db, 'fields', 'evil'), { notes: 'x', ...stamp('beheerderUid') }));
