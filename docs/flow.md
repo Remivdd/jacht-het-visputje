@@ -72,7 +72,7 @@ Overzicht (CNT-07): open tellingen eerst, dan op datum (nieuwste eerst), de oude
 
 1. Tik op een veld: het veldpaneel opent, met het traquenummer (of "geen").
 2. Met bewerkrecht: vul een nummer van 1 tot 99 in, of maak het vak leeg. Het wordt meteen bewaard.
-3. Op de kaart krijgen alle velden met dat nummer de kleur van de traque, en staat het nummer één keer in een rondje.
+3. Op de kaart loopt één lijn in de kleur van de traque rond alle velden met dat nummer, ongeveer 6 m buiten de perceelsgrenzen; de grenzen tussen die velden zijn dun en zacht. Het nummer staat één keer in een rondje.
 4. "Tekenen" vanuit dat veldpaneel kiest de kleur van de traque.
 
 ### 2.3 Pin plaatsen

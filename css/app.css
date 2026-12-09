@@ -175,13 +175,15 @@ main{
   vector-effect:non-scaling-stroke;
   cursor:pointer;
 }
-/* A field in a traque: outline and light fill in the traque colour (TRQ-02). */
+/* A field in a traque: a thin, soft outline in the traque colour, no fill. The line
+   around the whole traque, a little outside the fields, is .traque-ring (TRQ-02). */
 .field-shape.in-traque{
   stroke:var(--traque);
-  stroke-width:2.4;
-  fill:var(--traque);
-  fill-opacity:.2;
+  stroke-opacity:.4;
+  stroke-width:1;
 }
+.traque-ring{pointer-events:none}
+.traque-ring-line{opacity:.8}
 .traque-circle{
   stroke:#fff;
   stroke-width:3;

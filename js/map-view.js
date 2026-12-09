@@ -5,6 +5,7 @@ import { state } from './state.js';
 import { TERRITORY_NAMES } from './config.js';
 import { zoomAround, screenToWorld as toWorld, keepCenterOnResize } from './geometry.js';
 import { updateMeMarker } from './geo.js';
+import { updateTraqueLines } from './map-render.js';
 
 const viewport = () => $('#viewport');
 const worldEl = () => $('#world');
@@ -13,6 +14,7 @@ export function applyTransform() {
   worldEl().style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.scale + ')';
   const labelsG = document.getElementById('labelsG');
   if (labelsG) labelsG.style.display = state.scale > 0.35 ? '' : 'none';
+  updateTraqueLines();
   if (state.lastGeo) updateMeMarker(state.lastGeo.lat, state.lastGeo.lon, state.lastGeo.accuracy);
 }
 

@@ -5,7 +5,9 @@ import { WORLD } from './world-data.js';
 import { state } from './state.js';
 import { SPECIES, SPECIES_COLORS, PIN_COLOR, PIN_TYPES } from './config.js';
 import { hasCounts, countOf, arrowHead, badgeOffsets } from './geometry.js';
-import { traqueOf, traqueColor, traqueTextColor, traqueGroups } from './traques.js';
+import {
+  traqueOf, traqueColor, traqueTextColor, traqueGroups, boundsOf, ringStrokeWidth, TRAQUE_GAP,
+} from './traques.js';
 import { LEGACY_COUNT } from './counts.js';
 
 /** The counts of the count chosen in the overview, by field id; null when none is shown. */
@@ -83,8 +85,9 @@ export function renderWorld() {
 }
 
 /**
- * Colours the fields of a traque (TRQ-02). While a count is shown, fields with a count get
- * an orange outline (CNT-03).
+ * Gives the fields of a traque a thin, soft outline in its colour (TRQ-02); the line
+ * around the whole traque is drawn by renderTraques. While a count is shown, fields with
+ * a count get an orange outline (CNT-03).
  */
 export function refreshFieldOutlines() {
   const counts = shownCounts();
@@ -98,12 +101,48 @@ export function refreshFieldOutlines() {
   });
 }
 
-/** The number of each traque once, in a circle of its colour, on its largest field. */
+/**
+ * One line around each traque, a little outside its fields, so it reads as one area
+ * (TRQ-02): the fields widened by the gap plus the line, with the fields widened by the
+ * gap cut out by a mask. Fields close together merge into one outline.
+ */
+function traqueRing(t, fields) {
+  const ring = svgEl('g', { class: 'traque-ring' });
+  ring.dataset.traque = t.number;
+  const box = boundsOf(fields, 600);
+  const maskId = 'traqueMask' + t.number;
+  const mask = svgEl('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: box.x, y: box.y, width: box.w, height: box.h });
+  mask.appendChild(svgEl('rect', { x: box.x, y: box.y, width: box.w, height: box.h, fill: '#fff' }));
+  const inner = svgEl('g', { fill: '#000', stroke: '#000', 'stroke-width': 2 * TRAQUE_GAP, 'stroke-linejoin': 'round' });
+  const outer = svgEl('g', { class: 'traque-ring-line', fill: t.color, stroke: t.color, 'stroke-linejoin': 'round', mask: 'url(#' + maskId + ')' });
+  for (const f of fields) {
+    inner.appendChild(svgEl('polygon', { points: f.pts }));
+    outer.appendChild(svgEl('polygon', { points: f.pts }));
+  }
+  mask.appendChild(inner);
+  ring.append(mask, outer);
+  return ring;
+}
+
+/** Keeps the line around the traques equally thick on screen at every zoom. */
+export function updateTraqueLines() {
+  const g = document.getElementById('traqueRingsG');
+  if (g) g.setAttribute('stroke-width', ringStrokeWidth(state.scale));
+}
+
+/** Each traque: one line around it, and its number once, in a circle of its colour. */
 export function renderTraques() {
   const g = document.getElementById('traqueG');
   if (!g) return;
   g.innerHTML = '';
-  traqueGroups(WORLD.fields, state.fieldsData).forEach((t) => {
+  const groups = traqueGroups(WORLD.fields, state.fieldsData);
+  const rings = svgEl('g', { id: 'traqueRingsG' });
+  for (const t of groups) {
+    rings.appendChild(traqueRing(t, WORLD.fields.filter((f) => t.fieldIds.includes(f.id))));
+  }
+  g.appendChild(rings);
+  updateTraqueLines();
+  groups.forEach((t) => {
     const grp = svgEl('g', { class: 'traque-badge', transform: 'translate(' + t.label.x + ',' + t.label.y + ')' });
     grp.dataset.traque = t.number;
     grp.appendChild(svgEl('circle', { r: 30, class: 'traque-circle', fill: t.color }));

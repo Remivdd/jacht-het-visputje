@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  isTraqueNumber, traqueOf, traqueColor, traqueTextColor, parseTraqueInput, polygonArea, traqueGroups,
+  isTraqueNumber, traqueOf, traqueColor, traqueTextColor, parseTraqueInput, polygonArea, traqueGroups, pointsOf, boundsOf, ringStrokeWidth, TRAQUE_GAP, TRAQUE_LINE,
 } from '../../js/traques.js';
 import { DRAW_COLORS } from '../../js/config.js';
 
@@ -47,4 +47,16 @@ test('TRQ_02_traques_GroupFieldsAndLabelTheLargestOnce', () => {
     { number: 2, color: '#2563eb', fieldIds: ['v1', 'v2'], label: { id: 'v2', x: 15, y: 15 } },
   ]);
   assert.deepEqual(traqueGroups(fields, {}), []);
+});
+
+test('TRQ_02_traques_TheLineLiesAFewMetresOutsideTheFields', () => {
+  assert.deepEqual(pointsOf(' 0,0 10,0  10,5 '), [[0, 0], [10, 0], [10, 5]]);
+  const fields = [{ pts: '0,0 10,0 10,10 0,10' }, { pts: '20,5 30,5 30,40' }];
+  assert.deepEqual(boundsOf(fields), { x: 0, y: 0, w: 30, h: 40 });
+  assert.deepEqual(boundsOf(fields, 5), { x: -5, y: -5, w: 40, h: 50 });
+  assert.equal(boundsOf([]), null);
+  // The cut-out reaches GAP outside the fields; the line is LINE screen pixels beyond it.
+  assert.equal(ringStrokeWidth(1), 2 * (TRAQUE_GAP + TRAQUE_LINE));
+  assert.equal(ringStrokeWidth(2), 2 * TRAQUE_GAP + TRAQUE_LINE);
+  assert.ok(ringStrokeWidth(0.5) > ringStrokeWidth(1), 'zoomed out, the line takes more map pixels');
 });
