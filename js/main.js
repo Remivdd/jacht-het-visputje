@@ -21,6 +21,7 @@ import { initPins } from './pins.js';
 import { initDrawings, cancelArrowPoint, closeDrawToolbar } from './drawings.js';
 import { initGeo, showBanner } from './geo.js';
 import { initSyncChip, updateSyncStatus } from './sync-chip.js';
+import { initCountsPanel, renderCountsList } from './counts-panel.js';
 
 let syncing = false;
 
@@ -43,6 +44,7 @@ function startSync() {
       refreshFieldOutlines();
       renderTraques();
       renderBadges();
+      renderCountsList();
       if (state.selectedFieldId) fillSheetFromData(state.selectedFieldId);
     },
     onPins(list) {
@@ -81,7 +83,15 @@ async function boot() {
   initSheet();
   initPins();
   initDrawings();
-  $('#infoToggle').onclick = () => $('#infoPanel').classList.toggle('show');
+  $('#infoToggle').onclick = () => {
+    if ($('#infoPanel').classList.toggle('show')) $('#countsPanel').classList.remove('show');
+  };
+  initCountsPanel({
+    changed() {
+      refreshFieldOutlines();
+      renderBadges();
+    },
+  });
   DRAW_COLORS.forEach((color, i) => {
     const dot = document.createElement('span');
     dot.className = 'legend-traque';

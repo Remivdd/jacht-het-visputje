@@ -383,6 +383,9 @@ async function main() {
     await focus(FIELD.x, FIELD.y, 0.5, { x: 195, y: 420 });
     await settle(300);
     await shot('ingezoomd');
+    // CNT-03: no counts on the map until one is chosen in the overview.
+    const badgeCount = () => page.$$eval('#badgesG .count-badge', (n) => n.length);
+    check(await badgeCount() === 0, 'no counts on the map by default (CNT-03)');
 
     // MAP-06: the map stays where it is when the screen gets smaller (keyboard opens).
     const before = await toScreen(FIELD.x, FIELD.y);
@@ -513,6 +516,31 @@ async function main() {
     await page.click('#waterNoteSave');
     await page.waitForTimeout(500);
     check(!(await page.isVisible('#popover')), 'pond popover closes after saving');
+
+    // CNT-07: the overview lists the count with its totals; tapping it shows it on the map.
+    check(await badgeCount() === 0, 'counting does not put counts on the map');
+    await page.click('#countsToggle');
+    const row = '#countsList .count-row[data-id="legacy"]';
+    await page.waitForSelector(row);
+    const total = (k) => text(row + ' .count-total[data-species="' + k + '"]');
+    check(await total('hazen') === '3' && await total('patrijzen') === '0' && await total('fazanten') === '1', 'overview shows the totals');
+    check(/Geluwe · 1 veld/.test(await text(row + ' .count-region')), 'overview shows where was counted: ' + await text(row + ' .count-region'));
+    await shot('tellingen');
+    await page.click(row);
+    await page.waitForTimeout(300);
+    check(!(await page.isVisible('#countsPanel')), 'overview closes when a count is chosen');
+    check(await badgeCount() === 2, 'the chosen count is on the map: hazen and fazanten');
+    check(await page.getAttribute('#badgesG .count-badge[data-species="hazen"] use', 'href') === '#ico-haas', 'a small hare next to the number of hazen');
+    check(await page.$eval('#countsToggle', (b) => b.classList.contains('active')), 'the button shows that a count is on the map');
+    await page.click('.tab[data-id="10200072"]');
+    await settle(800);
+    await focus(FIELD.x, FIELD.y, 1.2, { x: 195, y: 420 });
+    await settle(300);
+    await shot('telling-op-kaart');
+    await page.click('#countsToggle');
+    await page.click(row);
+    await page.waitForTimeout(300);
+    check(await badgeCount() === 0, 'tapping the count again hides it');
 
     await page.click('#infoToggle');
     await shot('legende');
