@@ -3,6 +3,7 @@
 // 1A, 1B, 2A ... In the database `traque` holds "1A" as text, or a whole number for a
 // day without a letter (the numbers from before the letters keep working).
 import { DRAW_COLORS } from './config.js';
+import { fieldPieces } from './field-parts.js';
 
 export const TRAQUE_MAX = 99;
 const CODE = /^([1-9][0-9]?)([A-Z]?)$/;
@@ -119,31 +120,35 @@ export function boundsOf(fields, margin = 0) {
 
 /**
  * The traques, day by day and letter by letter:
- * { code, day, letter, color, fieldIds, label: { id, x, y } }.
- * The code is shown once, on the largest field of the traque.
+ * { code, day, letter, color, fieldIds, pieceIds, pieces, label: { id, fieldId, x, y } }.
+ * A traque is made of pieces: whole fields, or parts of split fields (TRQ-06). The code is
+ * shown once, on the largest piece.
  * @param {Array} fields     WORLD.fields
  * @param {object} fieldsData  the documents in `fields`, by id
  */
 export function traqueGroups(fields, fieldsData) {
   const groups = new Map();
-  for (const f of fields) {
-    const code = traqueOf(fieldsData[f.id]);
+  for (const p of fieldPieces(fields, fieldsData)) {
+    const code = traqueOf({ traque: p.value });
     if (code === null) continue;
     if (!groups.has(code)) {
       const { day, letter } = parseTraque(code);
-      groups.set(code, { code, day, letter, color: traqueColor(code), fieldIds: [], label: null, area: -1 });
+      groups.set(code, { code, day, letter, color: traqueColor(code), fieldIds: [], pieces: [], label: null, area: -1 });
     }
     const g = groups.get(code);
-    g.fieldIds.push(f.id);
-    const area = polygonArea(f.pts);
+    g.pieces.push(p);
+    if (!g.fieldIds.includes(p.fieldId)) g.fieldIds.push(p.fieldId);
+    const area = p.area ?? polygonArea(p.pts);
     if (area > g.area) {
       g.area = area;
-      g.label = { id: f.id, x: f.cx, y: f.cy };
+      g.label = { id: p.id, fieldId: p.fieldId, x: p.cx, y: p.cy };
     }
   }
   return [...groups.values()]
     .sort((a, b) => compareTraques(a.code, b.code))
-    .map(({ code, day, letter, color, fieldIds, label }) => ({ code, day, letter, color, fieldIds, label }));
+    .map(({ code, day, letter, color, fieldIds, pieces, label }) => ({
+      code, day, letter, color, fieldIds, pieceIds: pieces.map((p) => p.id), pieces, label,
+    }));
 }
 
 /** The days that have traques, in order: [{ day, traques: [group, ...] }]. */
@@ -193,9 +198,8 @@ export const DRAWING_REACH = 250;
  * their colour, belong to none and always stay visible.
  * Returns a Map from drawing id to traque code.
  */
-export function drawingTraques(drawings, groups, fields) {
-  const byId = new Map(fields.map((f) => [f.id, f]));
-  const shapes = groups.map((g) => ({ code: g.code, color: g.color, polygons: g.fieldIds.map((id) => pointsOf(byId.get(id).pts)) }));
+export function drawingTraques(drawings, groups) {
+  const shapes = groups.map((g) => ({ code: g.code, color: g.color, polygons: g.pieces.map((p) => pointsOf(p.pts)) }));
   const result = new Map();
   for (const d of drawings) {
     const pts = d.points || [];

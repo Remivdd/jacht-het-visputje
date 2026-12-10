@@ -89,6 +89,12 @@ service cloud.firestore {
         || (value is string && value.matches('[1-9][0-9]?[A-Z]'));
     }
 
+    // The line that splits a field in two (TRQ-06): two map points, or empty.
+    function isCut(value) {
+      return value == null
+        || (value is list && value.size() == 2 && isPoint(value[0]) && isPoint(value[1]));
+    }
+
     // A count date as the app stores it: 2026-12-09 (sorts by date).
     function isDate(value) {
       return value is string && value.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
@@ -126,12 +132,14 @@ service cloud.firestore {
       allow read: if isMember();
       allow create, update: if isMember()
         && fieldId.matches('v[0-9]{1,5}')
-        && changedKeys().hasOnly(['hazen', 'patrijzen', 'fazanten', 'traque', 'notes', 'updatedAt', 'updatedBy'])
+        && changedKeys().hasOnly(['hazen', 'patrijzen', 'fazanten', 'traque', 'traque2', 'cut', 'notes', 'updatedAt', 'updatedBy'])
         && (!changes('hazen') || isCount(incoming().hazen))
         && (!changes('patrijzen') || isCount(incoming().patrijzen))
         && (!changes('fazanten') || isCount(incoming().fazanten))
         && (!changes('notes') || isText(incoming().notes, 2000))
         && (!changes('traque') || isTraque(incoming().get('traque', null)))
+        && (!changes('traque2') || isTraque(incoming().get('traque2', null)))
+        && (!changes('cut') || isCut(incoming().get('cut', null)))
         && isStamped()
         // Members without edit rights may only change the description.
         && (isEditor() || changedKeys().hasOnly(['notes', 'updatedAt', 'updatedBy']));

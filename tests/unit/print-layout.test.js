@@ -94,13 +94,37 @@ test('PRT_03_printLayout_ChosenFieldsAreGroupedPerTraqueAndNumbered', () => {
   ]);
   // North to south within a traque, numbered on its own page.
   assert.deepEqual(groups[2].fields.map((f) => [f.id, f.label]), [['v2', '1'], ['v1', '2']]);
+  assert.equal(groups[2].fields[0].pts, fields[1].pts, 'the shape goes along, for the map');
   assert.deepEqual(groups[1].fields.map((f) => f.label), ['1']);
   assert.deepEqual(groups[3].fields.map((f) => [f.id, f.label]), [['v6', '1'], ['v4', '2']]);
   assert.equal(groups[2].fields[1].notes, 'Langs de beek');
   assert.equal(groups[3].fields[0].notes, '', 'notes that are not text are left out');
   // No crop, hunting ground or area on the pages.
-  assert.deepEqual(Object.keys(groups[2].fields[0]).sort(), ['cx', 'cy', 'id', 'label', 'notes']);
+  assert.deepEqual(Object.keys(groups[2].fields[0]).sort(), ['countId', 'cx', 'cy', 'fieldId', 'id', 'label', 'notes', 'part', 'pts']);
   assert.deepEqual(printGroups(fields, data, []), []);
+});
+
+test('TRQ_06_printLayout_EachPartOfASplitFieldIsPrintedInItsOwnTraque', () => {
+  const fields = [
+    { id: 'v1', pts: '0,0 100,0 100,40 0,40', cx: 50, cy: 20 },
+    { id: 'v2', pts: '0,100 10,100 10,110 0,110', cx: 5, cy: 105 },
+  ];
+  const data = {
+    v1: { traque: '1A', traque2: '1B', cut: [{ x: 70, y: -10 }, { x: 70, y: 50 }], notes: 'Beek' },
+    v2: { traque: '1B' },
+  };
+  const groups = printGroups(fields, data, ['v1#1', 'v1#2', 'v2']);
+  assert.deepEqual(groups.map((g) => [g.code, g.fields.map((f) => [f.id, f.label, f.countId])]), [
+    ['1A', [['v1#1', '1', 'v1']]],
+    // The counts of v1 go with its first part only, so they are not added up twice.
+    ['1B', [['v1#2', '1', null], ['v2', '2', 'v2']]],
+  ]);
+  assert.equal(groups[1].fields[0].notes, 'Beek');
+  assert.equal(groups[1].fields[0].cx, 85);
+  // Only part 2 chosen.
+  assert.deepEqual(printGroups(fields, data, ['v1#2']).map((g) => [g.code, g.fields.map((f) => f.countId)]), [['1B', ['v1']]]);
+  // A field chosen whole and split afterwards: both parts.
+  assert.deepEqual(printGroups(fields, data, ['v1']).map((g) => g.fields.map((f) => f.id)), [['v1#1'], ['v1#2']]);
 });
 
 test('PRT_02_printLayout_TheDateWithItsWeekday', () => {

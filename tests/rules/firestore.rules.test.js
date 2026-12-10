@@ -214,6 +214,27 @@ test('TRQ_04_rules_OnlyEditorsSetTraqueNumbers', async () => {
   await assertSucceeds(setDoc(doc(as('lidUid'), 'fields', 'v11'), { notes: 'Traque 2', ...stamp('lidUid') }, { merge: true }));
 });
 
+test('TRQ_06_rules_BewerkerSplitsAFieldInTwoTraques', async () => {
+  const db = as('bewerkerUid');
+  const cut = [{ x: 6100, y: 8500 }, { x: 6250.5, y: 8650 }];
+  const set = (data) => setDoc(doc(db, 'fields', 'v11'), { ...data, ...stamp('bewerkerUid') }, { merge: true });
+  await assertSucceeds(set({ cut, traque: '1A', traque2: '1B' }));
+  await assertSucceeds(set({ traque2: 2 }));
+  await assertSucceeds(set({ cut: [{ x: 6000, y: 8400 }, { x: 6300, y: 8700 }] }));
+  // Taking the split away again.
+  await assertSucceeds(set({ cut: null, traque2: null }));
+  for (const wrong of [
+    [{ x: 1, y: 2 }], [{ x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }], [{ x: 1 }, { x: 3, y: 4 }],
+    [{ x: 1, y: 2, z: 0 }, { x: 3, y: 4 }], [{ x: 'a', y: 2 }, { x: 3, y: 4 }], [{ x: 99999, y: 2 }, { x: 3, y: 4 }],
+    'lijn', 5, { a: 1 },
+  ]) await assertFails(set({ cut: wrong }));
+  for (const wrong of ['1a', 0, 'B', '']) await assertFails(set({ traque2: wrong }));
+  // A lid cannot split a field or give a part a traque.
+  const lid = as('lidUid');
+  await assertFails(setDoc(doc(lid, 'fields', 'v11'), { cut, ...stamp('lidUid') }, { merge: true }));
+  await assertFails(setDoc(doc(lid, 'fields', 'v11'), { traque2: '1B', ...stamp('lidUid') }, { merge: true }));
+});
+
 test('FLD_01_rules_OnlyFieldsAndPondsFromTheMap', async () => {
   const db = as('beheerderUid');
   await assertFails(setDoc(doc(db, 'fields', 'evil'), { notes: 'x', ...stamp('beheerderUid') }));

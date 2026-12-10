@@ -8,8 +8,11 @@ import { hasCounts, countOf, arrowHead, badgeOffsets } from './geometry.js';
 import {
   traqueOf, traqueColor, traqueDay, traqueTextColor, traqueGroups, boundsOf, ringStrokeWidth, drawingTraques, TRAQUE_GAP,
 } from './traques.js';
-import { LEGACY_COUNT } from './counts.js';
+import { LEGACY_COUNT, formatDate } from './counts.js';
 import { isDayShown } from './traque-days.js';
+import { countedAreas } from './count-area.js';
+import { fieldPieces, isSplit, cutSegment } from './field-parts.js';
+import { TEXT } from './texts.js';
 
 /** The traques of the days shown in the legend (TRQ-05). */
 function shownTraques() {
@@ -21,6 +24,13 @@ function shownCounts() {
   if (!state.shownCount) return null;
   if (state.shownCount === LEGACY_COUNT) return state.fieldsData;
   return state.countEntries[state.shownCount] || {};
+}
+
+/** The fields counted in the shown count, with what was counted (also nothing). */
+function countedEntries(counts) {
+  if (state.shownCount !== LEGACY_COUNT) return counts;
+  // The old count lives on the field documents, next to traques and notes.
+  return Object.fromEntries(Object.entries(counts).filter(([, d]) => hasCounts(d)));
 }
 
 /** A group with one <image> per tile; also used for the printed map. */
@@ -62,7 +72,7 @@ export function renderWorld() {
   const labelsG = svgEl('g', { id: 'labelsG' });
   (WORLD.streetLabels || []).forEach((l) => {
     const t = svgEl('text', {
-      class: 'street-label', x: l.x, y: l.y, 'font-size': '13',
+      class: 'street-label', x: l.x, y: l.y,
       transform: 'rotate(' + l.angle + ' ' + l.x + ' ' + l.y + ')',
     });
     t.textContent = l.name;
@@ -81,9 +91,12 @@ export function renderWorld() {
 
   // Dynamic layers, filled by the render functions below. Order = drawing order.
   svg.appendChild(svgEl('g', { id: 'traqueG' }));
+  svg.appendChild(svgEl('g', { id: 'countAreaG' }));
   svg.appendChild(svgEl('g', { id: 'badgesG' }));
   svg.appendChild(svgEl('g', { id: 'pinsG' }));
   svg.appendChild(svgEl('g', { id: 'drawG' }));
+  // The line of the field being split and its handles (TRQ-06), on top.
+  svg.appendChild(svgEl('g', { id: 'cutG' }));
   const meG = svgEl('g', { id: 'meG' });
   meG.style.pointerEvents = 'none';
   svg.appendChild(meG);
@@ -98,10 +111,12 @@ export function renderWorld() {
  */
 export function refreshFieldOutlines() {
   const counts = shownCounts();
+  const byId = fieldsById();
   document.querySelectorAll('.field-shape').forEach((p) => {
     const fd = state.fieldsData[p.dataset.id];
     p.classList.toggle('has-data', !!(counts && hasCounts(counts[p.dataset.id])));
-    const code = traqueOf(fd);
+    // A split field gets its colours per part, from renderTraques.
+    const code = isSplit(byId.get(p.dataset.id), fd) ? null : traqueOf(fd);
     const color = code !== null && isDayShown(traqueDay(code)) ? traqueColor(code) : null;
     p.classList.toggle('in-traque', color !== null);
     if (color) p.style.setProperty('--traque', color);
@@ -130,6 +145,18 @@ export function traqueRing(t, fields, maskPrefix = 'traqueMask') {
   mask.appendChild(inner);
   ring.append(mask, outer);
   return ring;
+}
+
+// Street names keep this size on screen, in pixels, at every zoom.
+const STREET_FONT = 14;
+
+/** Keeps the street names equally large on screen at every zoom. */
+export function updateStreetLabels() {
+  const g = document.getElementById('labelsG');
+  if (!g) return;
+  g.style.display = state.scale > 0.15 ? '' : 'none';
+  g.setAttribute('font-size', STREET_FONT / state.scale);
+  g.setAttribute('stroke-width', 3.5 / state.scale);
 }
 
 /** Keeps the line around the traques equally thick on screen at every zoom. */
@@ -165,11 +192,45 @@ export function renderTraques() {
   const groups = shownTraques();
   const rings = svgEl('g', { id: 'traqueRingsG' });
   for (const t of groups) {
-    rings.appendChild(traqueRing(t, WORLD.fields.filter((f) => t.fieldIds.includes(f.id))));
+    rings.appendChild(traqueRing(t, t.pieces));
   }
   g.appendChild(rings);
   updateTraqueLines();
+  g.appendChild(splitFieldsLayer());
   groups.forEach((t) => g.appendChild(traqueLabel(t, t.label.x, t.label.y, 30)));
+}
+
+let byIdCache = null;
+function fieldsById() {
+  if (!byIdCache) byIdCache = new Map(WORLD.fields.map((f) => [f.id, f]));
+  return byIdCache;
+}
+
+/**
+ * Split fields (TRQ-06): each part with a soft outline in the colour of its traque, and
+ * the line that splits the field.
+ */
+function splitFieldsLayer() {
+  const g = svgEl('g', { class: 'split-fields' });
+  const byId = fieldsById();
+  for (const p of fieldPieces(WORLD.fields, state.fieldsData)) {
+    if (!p.part) continue;
+    const code = traqueOf({ traque: p.value });
+    const shown = code !== null && isDayShown(traqueDay(code));
+    const part = svgEl('polygon', { points: p.pts, class: 'piece-outline' + (shown ? ' in-traque' : '') });
+    part.dataset.piece = p.id;
+    if (shown) part.style.setProperty('--traque', traqueColor(code));
+    g.appendChild(part);
+    if (p.part !== 1) continue;
+    const seg = cutSegment(byId.get(p.fieldId).pts, state.fieldsData[p.fieldId].cut);
+    if (!seg) continue;
+    const ends = { x1: seg[0].x, y1: seg[0].y, x2: seg[1].x, y2: seg[1].y };
+    g.appendChild(svgEl('line', { ...ends, class: 'cut-line-halo' }));
+    const line = svgEl('line', { ...ends, class: 'cut-line' });
+    line.dataset.field = p.fieldId;
+    g.appendChild(line);
+  }
+  return g;
 }
 
 const SPECIES_ICONS = { hazen: 'ico-haas', patrijzen: 'ico-patrijs', fazanten: 'ico-fasant' };
@@ -179,31 +240,82 @@ const SPECIES_ICONS = { hazen: 'ico-haas', patrijzen: 'ico-patrijs', fazanten: '
  * partridge or pheasant and the number, centred on the field, or just below the traque
  * number when that sits on the same field. Nothing when no count is shown.
  */
+/** A count in a pill of the colour of its species, with a small animal, centred on (x, y). */
+function speciesBadge(k, n, x, y, className = 'count-badge') {
+  const grp = svgEl('g', { class: className, transform: 'translate(' + x + ',' + y + ')' });
+  grp.dataset.species = k;
+  grp.appendChild(svgEl('rect', { x: -29, y: -16, width: 58, height: 32, rx: 16, class: 'badge-circle', fill: SPECIES_COLORS[k] }));
+  const icon = svgEl('use', { x: -25, y: -10, width: 20, height: 20, fill: '#fff' });
+  setHref(icon, '#' + SPECIES_ICONS[k]);
+  grp.appendChild(icon);
+  const t = svgEl('text', { class: 'badge-text', 'font-size': '19', x: 10 });
+  t.textContent = n;
+  grp.appendChild(t);
+  return grp;
+}
+
 export function renderBadges() {
   const g = document.getElementById('badgesG');
   if (!g) return;
   g.innerHTML = '';
   const counts = shownCounts();
+  renderCountArea(counts);
   if (!counts) return;
-  const traqueLabels = new Set(shownTraques().map((t) => t.label.id));
+  const traqueLabels = new Set(shownTraques().map((t) => t.label.fieldId));
   WORLD.fields.forEach((f) => {
     const d = counts[f.id];
     if (!d || !hasCounts(d)) return;
     const present = SPECIES.filter((k) => countOf(d, k) > 0);
     const offsets = badgeOffsets(present.length, 64);
     const y = f.cy + (traqueLabels.has(f.id) ? 50 : 0);
-    present.forEach((k, i) => {
-      const grp = svgEl('g', { class: 'count-badge', transform: 'translate(' + (f.cx + offsets[i]) + ',' + y + ')' });
-      grp.dataset.species = k;
-      grp.appendChild(svgEl('rect', { x: -29, y: -16, width: 58, height: 32, rx: 16, class: 'badge-circle', fill: SPECIES_COLORS[k] }));
-      const icon = svgEl('use', { x: -25, y: -10, width: 20, height: 20, fill: '#fff' });
-      setHref(icon, '#' + SPECIES_ICONS[k]);
-      grp.appendChild(icon);
-      const t = svgEl('text', { class: 'badge-text', 'font-size': '19', x: 10 });
-      t.textContent = countOf(d, k);
-      grp.appendChild(t);
-      g.appendChild(grp);
-    });
+    present.forEach((k, i) => g.appendChild(speciesBadge(k, countOf(d, k), f.cx + offsets[i], y)));
+  });
+}
+
+/** The name and date of the shown count, for its label on the map. */
+function shownCountName() {
+  if (state.shownCount === LEGACY_COUNT) return TEXT.legacyCountName;
+  const c = state.counts.find((x) => x.id === state.shownCount);
+  return c ? c.name + ' · ' + formatDate(c.date) : '';
+}
+
+/**
+ * The outline of the whole counted area, the fields in between included (CNT-10), with
+ * above it the name of the count and what was counted in that area.
+ */
+function renderCountArea(counts) {
+  const g = document.getElementById('countAreaG');
+  if (!g) return;
+  g.innerHTML = '';
+  if (!counts) return;
+  const name = shownCountName();
+  for (const area of countedAreas(WORLD.fields, countedEntries(counts))) {
+    const points = area.outline.map((p) => p.join(',')).join(' ');
+    g.appendChild(svgEl('polygon', { points, class: 'count-area-shade' }));
+    g.appendChild(svgEl('polygon', { points, class: 'count-area-halo' }));
+    g.appendChild(svgEl('polygon', { points, class: 'count-area-line' }));
+    const label = svgEl('g', { class: 'count-area-label' });
+    label.dataset.x = area.top.x;
+    label.dataset.y = area.top.y;
+    const totals = SPECIES.map((k, i) => speciesBadge(k, area.totals[k], (i - 1) * 64, 0, 'count-area-total'));
+    const text = svgEl('text', { class: 'count-area-name', y: -36, 'font-size': '18' });
+    text.textContent = name;
+    label.append(text, ...totals);
+    g.appendChild(label);
+  }
+  updateCountAreaLabels();
+}
+
+/**
+ * The name and totals above a counted area: as large as the field badges when zoomed out,
+ * but never larger on screen when zoomed in, so they do not cover the map (CNT-10).
+ */
+export function updateCountAreaLabels() {
+  const k = Math.min(1.5, 1.1 / state.scale);
+  document.querySelectorAll('#countAreaG .count-area-label').forEach((label) => {
+    const x = Number(label.dataset.x);
+    const y = Number(label.dataset.y) - 27 * k;
+    label.setAttribute('transform', 'translate(' + x + ',' + y + ') scale(' + k + ')');
   });
 }
 
@@ -233,7 +345,7 @@ export function renderDrawings() {
   const g = document.getElementById('drawG');
   if (!g) return;
   g.innerHTML = '';
-  const belongs = drawingTraques(state.drawings, traqueGroups(WORLD.fields, state.fieldsData), WORLD.fields);
+  const belongs = drawingTraques(state.drawings, traqueGroups(WORLD.fields, state.fieldsData));
   state.drawings.forEach((d) => {
     const code = belongs.get(d.id);
     if (code && !isDayShown(traqueDay(code))) return;

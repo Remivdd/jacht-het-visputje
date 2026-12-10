@@ -5,18 +5,26 @@ import { state } from './state.js';
 import { TERRITORY_NAMES } from './config.js';
 import { zoomAround, screenToWorld as toWorld, keepCenterOnResize } from './geometry.js';
 import { updateMeMarker } from './geo.js';
-import { updateTraqueLines } from './map-render.js';
+import { updateTraqueLines, updateStreetLabels, updateCountAreaLabels } from './map-render.js';
 import { boundsOf } from './traques.js';
 
 const viewport = () => $('#viewport');
 const worldEl = () => $('#world');
 
+const zoomListeners = [];
+
+/** Calls `fn` after every pan or zoom, for things drawn at a fixed size on screen. */
+export function onZoom(fn) {
+  zoomListeners.push(fn);
+}
+
 export function applyTransform() {
   worldEl().style.transform = 'translate(' + state.tx + 'px,' + state.ty + 'px) scale(' + state.scale + ')';
-  const labelsG = document.getElementById('labelsG');
-  if (labelsG) labelsG.style.display = state.scale > 0.35 ? '' : 'none';
+  updateStreetLabels();
   updateTraqueLines();
+  updateCountAreaLabels();
   if (state.lastGeo) updateMeMarker(state.lastGeo.lat, state.lastGeo.lon, state.lastGeo.accuracy);
+  zoomListeners.forEach((fn) => fn());
 }
 
 function animatedTransform(change) {
@@ -101,9 +109,11 @@ export function screenToWorld(clientX, clientY) {
 
 /**
  * Wires up buttons, pointer, wheel and resize handling. `onTap(clientX, clientY)` is
- * called for a short touch or click that did not move the map.
+ * called for a short touch or click that did not move the map. `onDragStart(clientX,
+ * clientY, target)` may return `{ move(clientX, clientY), end() }` to take over a drag
+ * that starts there instead of panning the map (the handles of a split line, TRQ-06).
  */
-export function initMapView({ onTap }) {
+export function initMapView({ onTap, onDragStart = () => null }) {
   const vp = viewport();
 
   $('#zoomIn').onclick = () => { const r = vp.getBoundingClientRect(); zoomTo(state.scale * 1.35, r.width / 2, r.height / 2); };
@@ -114,19 +124,32 @@ export function initMapView({ onTap }) {
   let dragMoved = false;
   let lastDist = null;
   let downPos = null;
+  let handle = null;
 
   vp.addEventListener('pointerdown', (e) => {
+    const target = e.target;
     vp.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     dragMoved = false;
     downPos = { x: e.clientX, y: e.clientY };
-    if (pointers.size === 1) vp.classList.add('grabbing');
+    handle = pointers.size === 1 ? onDragStart(e.clientX, e.clientY, target) : null;
+    if (pointers.size === 1 && !handle) vp.classList.add('grabbing');
   });
 
   vp.addEventListener('pointermove', (e) => {
     if (!pointers.has(e.pointerId)) return;
     const prev = pointers.get(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (handle) {
+      if (pointers.size === 1) {
+        dragMoved = true;
+        handle.move(e.clientX, e.clientY);
+        return;
+      }
+      // A second finger: stop dragging the handle and zoom instead.
+      handle.end(false);
+      handle = null;
+    }
 
     if (pointers.size === 2) {
       // Pinch zoom around the midpoint of both fingers.
@@ -150,6 +173,12 @@ export function initMapView({ onTap }) {
   function endPointer(e) {
     const wasSingle = pointers.size === 1;
     pointers.delete(e.pointerId);
+    if (handle) {
+      const h = handle;
+      handle = null;
+      h.end(e.type === 'pointerup' && dragMoved);
+      return;
+    }
     lastDist = null;
     vp.classList.remove('grabbing');
     if (e.type === 'pointerup' && wasSingle && pointers.size === 0 && !dragMoved) onTap(e.clientX, e.clientY);

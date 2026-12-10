@@ -6,7 +6,7 @@ import { $, svgEl, setHref } from './dom.js';
 import { WORLD } from './world-data.js';
 import { state } from './state.js';
 import { TEXT } from './texts.js';
-import { SPECIES, SPECIES_COLORS, PIN_COLOR, PIN_TYPES } from './config.js';
+import { SPECIES, SPECIES_COLORS, PIN_COLOR, PIN_TYPES, TERRITORY_NAMES } from './config.js';
 import { hasCounts, countOf, arrowHead } from './geometry.js';
 import {
   traqueGroups, traqueDays, traqueTextColor, boundsOf, ringStrokeWidth, drawingTraques, TRAQUE_GAP, TRAQUE_PRINT_LINE,
@@ -16,7 +16,10 @@ import {
   MM, PAGE, chooseLayout, fitLayout, metresPerPixel, scaleBar, overlaps, printGroups, dayAndDate, pdfTitle,
 } from './print-layout.js';
 import { imageLayer, traqueRing, traqueLabel } from './map-render.js';
+import { countedAreas } from './count-area.js';
+import { countTotals, countedTerritories, isOpen } from './counts.js';
 import { flyToFields } from './map-view.js';
+import { fieldPieces, fieldOfPiece, splitPolygon, cutSegment } from './field-parts.js';
 import { setMode } from './mode.js';
 import { closeSheet } from './sheet.js';
 import { hidePopover } from './popover.js';
@@ -29,14 +32,20 @@ const SIZE = {
   codeHalf: 9, labelFont: 9, labelHeight: 13,
   badgeWidth: 31, badgeHeight: 13, badgeFont: 8.5, gap: 2.5,
   pinRadius: 6.5, dotRadius: 4.2, arrowWidth: 2.6, arrowHead: 9,
-  streetFont: 8.5, fieldLine: 0.6, chosenLine: 1.6, waterLine: 1.2,
+  streetFont: 11, fieldLine: 0.6, chosenLine: 1.6, waterLine: 1.2,
 };
 // On the page of a traque the map keeps at least this height, in millimetres; fields that
 // do not fit under it continue on the next sheet.
 const MIN_MAP_MM = 95;
 
-/** The fields chosen to print, by id. Kept while going from the pages back to the map. */
+/**
+ * The fields chosen to print, by id, and the parts of split fields as "v12#2" (TRQ-06).
+ * Kept while going from the pages back to the map.
+ */
 const picked = new Set();
+// What the pages show: the chosen traques, or one count (CNT-11).
+let mode = { kind: 'traques' };
+let titleBefore = '';
 let images = [];
 let savedTitle = null;
 
@@ -46,6 +55,19 @@ const worldField = (id) => WORLD.fields.find((f) => f.id === id);
 
 function markPicked() {
   document.querySelectorAll('.field-shape').forEach((p) => p.classList.toggle('print-pick', picked.has(p.dataset.id)));
+  // A chosen part of a split field: its own shape over the field.
+  let parts = $('#pickPartsG');
+  if (!parts) {
+    const top = $('#cutG');
+    if (!top) return;
+    parts = svgEl('g', { id: 'pickPartsG' });
+    top.parentNode.insertBefore(parts, top);
+  }
+  parts.innerHTML = '';
+  if (state.mode !== 'print-select') return;
+  for (const p of fieldPieces(WORLD.fields, state.fieldsData)) {
+    if (p.part && picked.has(p.id)) parts.append(svgEl('polygon', { points: p.pts, class: 'piece-pick' }));
+  }
 }
 
 function chip(text, color, pressed, onclick) {
@@ -71,13 +93,13 @@ export function refreshPrintBar() {
   for (const { day, traques } of days) {
     const row = document.createElement('div');
     row.className = 'print-day';
-    const ids = traques.flatMap((t) => t.fieldIds);
+    const ids = traques.flatMap((t) => t.pieceIds);
     const dayChip = chip(TEXT.dayName(day), null, ids.every((id) => picked.has(id)), () => toggleFields(ids));
     dayChip.classList.add('day');
     dayChip.dataset.day = day;
     row.append(dayChip);
     for (const t of traques) {
-      const b = chip(t.code, t.color, t.fieldIds.every((id) => picked.has(id)), () => toggleFields(t.fieldIds));
+      const b = chip(t.code, t.color, t.pieceIds.every((id) => picked.has(id)), () => toggleFields(t.pieceIds));
       b.dataset.traque = t.code;
       row.append(b);
     }
@@ -97,7 +119,7 @@ function toggleFields(ids) {
     if (all) picked.delete(id); else picked.add(id);
   }
   // Show the chosen fields above the bar.
-  if (!all) flyToFields([...picked].map(worldField).filter(Boolean), $('#printBar').offsetHeight + 24);
+  if (!all) flyToFields([...picked].map((id) => worldField(fieldOfPiece(id))).filter(Boolean), $('#printBar').offsetHeight + 24);
   refreshPrintBar();
 }
 
@@ -126,6 +148,8 @@ function stopChoosing() {
   document.body.classList.remove('print-select');
   $('#printBar').hidden = true;
   document.querySelectorAll('.field-shape.print-pick').forEach((p) => p.classList.remove('print-pick'));
+  const parts = $('#pickPartsG');
+  if (parts) parts.innerHTML = '';
 }
 
 // ---------- the printed map ----------
@@ -237,7 +261,8 @@ function fieldBox(f) {
  * the pins. `focus` is the group the page is about: its fields stand out and carry their
  * number. On the overview `focus` is null and all chosen fields stand out.
  */
-function buildMap(layout, groups, counts, focus) {
+/** The aerial photo of `layout` with the ponds and the field boundaries, as an <svg>. */
+function mapBase(layout) {
   const { crop, scale, box } = layout;
   const px = (n) => n / scale;
   const svg = svgEl('svg', {
@@ -245,7 +270,6 @@ function buildMap(layout, groups, counts, focus) {
   });
   svg.style.width = box.w + 'mm';
   svg.style.height = box.h + 'mm';
-  const id = (name) => name + (focus ? 'P' + (focus.code || 'none') : 'All');
   svg.append(svgEl('rect', { x: crop.x, y: crop.y, width: crop.w, height: crop.h, fill: '#9a9a8e' }));
   svg.append(track(imageLayer((WORLD.bgTiles || []).filter((t) => overlaps(crop, t)))));
   svg.append(track(imageLayer(WORLD.tiles.filter((t) => overlaps(crop, t)))));
@@ -256,25 +280,52 @@ function buildMap(layout, groups, counts, focus) {
   const outlines = svgEl('g', { fill: 'none', stroke: 'rgba(255,255,255,.55)', 'stroke-width': px(SIZE.fieldLine), 'stroke-linejoin': 'round' });
   for (const f of WORLD.fields) if (overlaps(crop, fieldBox(f))) outlines.append(svgEl('polygon', { points: f.pts }));
   svg.append(outlines);
+  return svg;
+}
+
+/** The street names in `crop`, readable on paper. */
+function streetLayer(crop, px) {
+  const streets = svgEl('g', { class: 'print-streets' });
+  for (const l of WORLD.streetLabels || []) {
+    if (l.x < crop.x || l.x > crop.x + crop.w || l.y < crop.y || l.y > crop.y + crop.h) continue;
+    const t = svgEl('text', {
+      class: 'print-street', x: l.x, y: l.y, 'font-size': px(SIZE.streetFont), 'stroke-width': px(3),
+      transform: 'rotate(' + l.angle + ' ' + l.x + ' ' + l.y + ')',
+    });
+    t.textContent = l.name;
+    streets.append(t);
+  }
+  return streets;
+}
+
+/** A mask that leaves `holes` (polygons as point strings) clear and pales the rest of the map. */
+function fadeAround(svg, crop, maskId, holes, widen) {
+  const fade = svgEl('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: crop.x, y: crop.y, width: crop.w, height: crop.h });
+  fade.append(svgEl('rect', { x: crop.x, y: crop.y, width: crop.w, height: crop.h, fill: '#fff' }));
+  const g = svgEl('g', { fill: '#000', stroke: '#000', 'stroke-width': 2 * widen, 'stroke-linejoin': 'round' });
+  for (const pts of holes) g.append(svgEl('polygon', { points: pts }));
+  fade.append(g);
+  svg.append(fade);
+  svg.append(svgEl('rect', { x: crop.x, y: crop.y, width: crop.w, height: crop.h, fill: '#fff', opacity: 0.42, mask: 'url(#' + maskId + ')', class: 'print-fade' }));
+}
+
+function buildMap(layout, groups, counts, focus) {
+  const { crop, scale } = layout;
+  const px = (n) => n / scale;
+  const svg = mapBase(layout);
+  const id = (name) => name + (focus ? 'P' + (focus.code || 'none') : 'All');
 
   // Everything around the fields this page is about a little paler, so they stand out.
-  const standOut = (focus ? [focus] : groups).flatMap((g) => g.fields.map((f) => worldField(f.id)));
-  const fade = svgEl('mask', { id: id('printFade'), maskUnits: 'userSpaceOnUse', x: crop.x, y: crop.y, width: crop.w, height: crop.h });
-  fade.append(svgEl('rect', { x: crop.x, y: crop.y, width: crop.w, height: crop.h, fill: '#fff' }));
-  const holes = svgEl('g', { fill: '#000', stroke: '#000', 'stroke-width': 2 * TRAQUE_GAP, 'stroke-linejoin': 'round' });
-  for (const f of standOut) holes.append(svgEl('polygon', { points: f.pts }));
-  fade.append(holes);
-  svg.append(fade);
-  svg.append(svgEl('rect', { x: crop.x, y: crop.y, width: crop.w, height: crop.h, fill: '#fff', opacity: 0.42, mask: 'url(#' + id('printFade') + ')', class: 'print-fade' }));
+  const standOut = (focus ? [focus] : groups).flatMap((g) => g.fields);
+  fadeAround(svg, crop, id('printFade'), standOut.map((f) => f.pts), TRAQUE_GAP);
 
   // Only the chosen traques: the line around each, as on screen but a little thicker.
   const codes = new Set(groups.map((g) => g.code).filter((c) => c !== null));
   const all = traqueGroups(WORLD.fields, state.fieldsData);
   const traques = all.filter((t) => codes.has(t.code))
-    .map((t) => ({ ...t, fields: t.fieldIds.map(worldField) }))
-    .filter((t) => overlaps(crop, boundsOf(t.fields, TRAQUE_GAP)));
+    .filter((t) => overlaps(crop, boundsOf(t.pieces, TRAQUE_GAP)));
   const rings = svgEl('g', { 'stroke-width': ringStrokeWidth(scale, TRAQUE_PRINT_LINE) });
-  for (const t of traques) rings.append(traqueRing(t, t.fields, id('printMask')));
+  for (const t of traques) rings.append(traqueRing(t, t.pieces, id('printMask')));
   svg.append(rings);
 
   // The chosen fields: a soft line in their traque colour, or white without a traque.
@@ -283,24 +334,24 @@ function buildMap(layout, groups, counts, focus) {
       fill: 'none', stroke: g.color || '#fff', 'stroke-opacity': g.color ? 0.7 : 0.95,
       'stroke-width': px(g.color ? 0.9 : SIZE.chosenLine), 'stroke-linejoin': 'round', class: 'print-chosen',
     });
-    for (const f of g.fields) line.append(svgEl('polygon', { points: worldField(f.id).pts }));
+    for (const f of g.fields) line.append(svgEl('polygon', { points: f.pts }));
     svg.append(line);
   }
 
-  const streets = svgEl('g', { class: 'print-streets' });
-  for (const l of WORLD.streetLabels || []) {
-    if (l.x < crop.x || l.x > crop.x + crop.w || l.y < crop.y || l.y > crop.y + crop.h) continue;
-    const t = svgEl('text', {
-      class: 'print-street', x: l.x, y: l.y, 'font-size': px(SIZE.streetFont), 'stroke-width': px(2.4),
-      transform: 'rotate(' + l.angle + ' ' + l.x + ' ' + l.y + ')',
-    });
-    t.textContent = l.name;
-    streets.append(t);
+  // The line that splits a field in two (TRQ-06), for the split fields on this map.
+  const cuts = svgEl('g', { class: 'print-cuts', stroke: '#fff', 'stroke-width': px(1.4), 'stroke-dasharray': px(5) + ' ' + px(3.5), fill: 'none' });
+  for (const f of WORLD.fields) {
+    const cut = (state.fieldsData[f.id] || {}).cut;
+    if (!cut || !overlaps(crop, boundsOf([f])) || !splitPolygon(f.pts, cut)) continue;
+    const ends = cutSegment(f.pts, cut);
+    if (ends) cuts.append(svgEl('line', { x1: ends[0].x, y1: ends[0].y, x2: ends[1].x, y2: ends[1].y }));
   }
-  svg.append(streets);
+  svg.append(cuts);
+
+  svg.append(streetLayer(crop, px));
 
   // Arrows and dots of the chosen traques, and those that belong to no traque.
-  const belongs = drawingTraques(state.drawings, all, WORLD.fields);
+  const belongs = drawingTraques(state.drawings, all);
   const drawings = svgEl('g', { class: 'print-drawings' });
   for (const d of state.drawings) {
     if (belongs.has(d.id) && !codes.has(belongs.get(d.id))) continue;
@@ -337,18 +388,23 @@ function buildMap(layout, groups, counts, focus) {
   }
   svg.append(pins);
 
-  // Per field: the traque code, the number and the counts, stacked so they never overlap.
+  // Per field or part: the traque code, the number and the counts, stacked so they never
+  // overlap.
+  const pieces = new Map(fieldPieces(WORLD.fields, state.fieldsData).map((p) => [p.id, p]));
   const stacks = new Map();
-  const add = (fieldId, item) => { if (!stacks.has(fieldId)) stacks.set(fieldId, []); stacks.get(fieldId).push(item); };
+  const add = (pieceId, item) => { if (!stacks.has(pieceId)) stacks.set(pieceId, []); stacks.get(pieceId).push(item); };
   for (const t of traques) add(t.label.id, codeItem(t, px));
   for (const g of groups) {
     for (const f of g.fields) {
       if (focus === g && g.fields.length > 1) add(f.id, labelItem(f.label, g.color, px));
-      if (counts && hasCounts(counts[f.id])) add(f.id, badgesItem(counts[f.id], px));
+      if (counts && f.countId && hasCounts(counts[f.countId])) add(f.id, badgesItem(counts[f.countId], px));
     }
   }
   const top = svgEl('g', { class: 'print-stacks' });
-  for (const [fieldId, items] of stacks) top.append(fieldStack(worldField(fieldId), items, px));
+  for (const [pieceId, items] of stacks) {
+    const place = pieces.get(pieceId);
+    if (place) top.append(fieldStack(place, items, px));
+  }
   svg.append(top);
   return svg;
 }
@@ -400,7 +456,7 @@ function speciesIcon(k) {
 
 function totalsOf(fields, counts) {
   const sum = { hazen: 0, patrijzen: 0, fazanten: 0 };
-  for (const f of fields) for (const k of SPECIES) sum[k] += countOf(counts[f.id], k);
+  for (const f of fields) if (f.countId) for (const k of SPECIES) sum[k] += countOf(counts[f.countId], k);
   return sum;
 }
 
@@ -481,7 +537,7 @@ function rowFor(f, counts) {
   const tr = el('tr');
   tr.dataset.id = f.id;
   tr.append(el('td', 'print-label', f.label), el('td', 'print-notes', f.notes));
-  if (counts) for (const k of SPECIES) tr.append(el('td', 'print-num', String(countOf(counts[f.id], k))));
+  if (counts) for (const k of SPECIES) tr.append(el('td', 'print-num', f.countId ? String(countOf(counts[f.countId], k)) : ''));
   return tr;
 }
 
@@ -526,7 +582,7 @@ function traquePage(pages, orientation, g, groups, counts, title, date) {
   const tableBox = el('div', 'print-traque-table');
   const { table, body } = tableFor(counts);
   tableBox.append(table);
-  const bounds = boundsOf(g.fields.map((f) => worldField(f.id)));
+  const bounds = boundsOf(g.fields);
   // A first footer for the room it takes; the real one follows once the map is known.
   const first = footer(fitLayout(bounds, { w: PAGE[orientation].w - 20, h: MIN_MAP_MM }), [], g.fields, counts, true);
   s.append(header(groupName(g), date, sub, g), mapBox, tableBox, first);
@@ -549,6 +605,210 @@ function traquePage(pages, orientation, g, groups, counts, title, date) {
   if (rest.length) continuation(pages, orientation, g, rest, counts, title, date);
 }
 
+// ---------- one count on one sheet (CNT-11) ----------
+
+// The column beside the map with the totals and the fields, in millimetres.
+const COUNT_SIDE_MM = 70;
+
+/** The count to print, with what was counted per field; null when it is gone. */
+function countToPrint(id) {
+  if (id === LEGACY_COUNT) {
+    const entries = Object.fromEntries(Object.entries(state.fieldsData).filter(([, d]) => hasCounts(d)));
+    return { id, name: TEXT.legacyCountName, date: '', legacy: true, entries };
+  }
+  const c = state.counts.find((x) => x.id === id);
+  return c ? { ...c, entries: state.countEntries[id] || {} } : null;
+}
+
+/** The counted fields from north to south, numbered 1, 2, 3 for the map and the table. */
+function countedFields(entries) {
+  return WORLD.fields.filter((f) => entries[f.id])
+    .sort((a, b) => a.cy - b.cy || a.cx - b.cx)
+    .map((f, i) => ({ id: f.id, cx: f.cx, cy: f.cy, label: String(i + 1) }));
+}
+
+/** The counted area on the photo: its outline, the counted fields, their numbers and counts. */
+function buildCountMap(layout, entries, fields, areas) {
+  const { crop, scale } = layout;
+  const px = (n) => n / scale;
+  const svg = mapBase(layout);
+  fadeAround(svg, crop, 'printFadeCount', areas.map((a) => a.outline.map((p) => p.join(',')).join(' ')), 0);
+  const counted = svgEl('g', { fill: 'none', stroke: '#e2955f', 'stroke-width': px(1.4), 'stroke-linejoin': 'round', class: 'print-counted' });
+  for (const f of fields) counted.append(svgEl('polygon', { points: worldField(f.id).pts }));
+  svg.append(counted);
+  for (const a of areas) {
+    const points = a.outline.map((p) => p.join(',')).join(' ');
+    svg.append(svgEl('polygon', { points, fill: 'none', stroke: '#1c1f17', 'stroke-opacity': 0.6, 'stroke-width': px(3.4), 'stroke-linejoin': 'round' }));
+    svg.append(svgEl('polygon', {
+      points, fill: 'none', stroke: '#fff', 'stroke-width': px(1.8), 'stroke-dasharray': px(6) + ' ' + px(4), 'stroke-linejoin': 'round', class: 'print-count-area',
+    }));
+  }
+  svg.append(streetLayer(crop, px));
+  const top = svgEl('g', { class: 'print-stacks' });
+  for (const f of fields) {
+    const items = [labelItem(f.label, '#b5622a', px)];
+    if (hasCounts(entries[f.id])) items.push(badgesItem(entries[f.id], px));
+    top.append(fieldStack(worldField(f.id), items, px));
+  }
+  svg.append(top);
+  return svg;
+}
+
+/** The table of counted fields: number and the three species, with a total underneath. */
+function countTable(rows, entries, withTotal) {
+  const table = el('table', 'print-fields print-count-table');
+  const head = el('tr');
+  head.append(el('th', '', TEXT.printColumns[0]));
+  for (const k of SPECIES) head.append(el('th', 'print-num', TEXT.printSpeciesShort[k]));
+  table.append(el('thead'));
+  table.tHead.append(head);
+  const body = el('tbody');
+  for (const f of rows) {
+    const tr = el('tr');
+    tr.dataset.id = f.id;
+    tr.append(el('td', 'print-label', f.label));
+    for (const k of SPECIES) tr.append(el('td', 'print-num', String(countOf(entries[f.id], k))));
+    body.append(tr);
+  }
+  table.append(body);
+  if (withTotal) {
+    const foot = el('tfoot');
+    const tr = el('tr');
+    tr.append(el('td', '', TEXT.printTotal));
+    const sum = countTotals(entries);
+    for (const k of SPECIES) tr.append(el('td', 'print-num', String(sum[k])));
+    foot.append(tr);
+    table.append(foot);
+  }
+  return { table, body };
+}
+
+/** The footer of a count: what the lines mean, the scale bar and north. */
+function countFooter(layout) {
+  const f = el('div', 'print-foot fixed');
+  const legend = el('div', 'print-legend');
+  const area = el('span', 'print-legend-item');
+  area.append(el('span', 'print-legend-line'), document.createTextNode(TEXT.printCountArea));
+  const field = el('span', 'print-legend-item');
+  field.append(el('span', 'print-legend-field'), document.createTextNode(TEXT.printCountedField));
+  legend.append(area, field);
+  const bar = scaleBar(metresPerPixel(WORLD), layout.scale);
+  const scale = el('div', 'print-scale');
+  const line = el('div', 'print-scale-bar');
+  line.style.width = bar.mm + 'mm';
+  scale.append(line, el('span', '', bar.label));
+  const north = el('div', 'print-north');
+  north.innerHTML = '<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 1 17 22 10 17 3 22z"/></svg>';
+  north.append(el('span', '', TEXT.printNorth));
+  const right = el('div', 'print-foot-right');
+  right.append(scale, north);
+  f.append(legend, right, el('div', 'print-made', TEXT.printMadeOn(formatDate(isoDate()))));
+  return f;
+}
+
+/**
+ * One count on one sheet: the map of the counted area on the left, the totals and the
+ * counted fields on the right. Fields that do not fit continue on a second sheet, in
+ * columns.
+ */
+function renderCountPages(pages) {
+  const count = countToPrint(mode.id);
+  const title = $('#printTitle').value.trim() || mode.name;
+  $('#printPageStyle').textContent = '@page{size:A4 landscape;margin:0}';
+  if (!count) return;
+  const fields = countedFields(count.entries);
+  const areas = countedAreas(WORLD.fields, count.entries);
+  const totals = countTotals(count.entries);
+  const region = countedTerritories(WORLD.fields, count.entries).map((t) => TERRITORY_NAMES[t] || t);
+  const status = count.legacy ? TEXT.countNoDate : (isOpen(count) ? TEXT.countOpen : TEXT.countClosed);
+  const sub = [status, ...region, TEXT.printCountedFields(fields.length)].join('  ·  ');
+
+  const s = sheet('landscape', 'print-count-sheet');
+  s.dataset.count = count.id;
+  const body = el('div', 'print-count-body');
+  const mapBox = el('div', 'print-mapbox');
+  const side = el('div', 'print-count-side');
+  side.style.flexBasis = COUNT_SIDE_MM + 'mm';
+  const sum = el('div', 'print-count-totals');
+  for (const k of SPECIES) {
+    const one = el('div', 'print-count-total');
+    one.dataset.species = k;
+    one.append(speciesIcon(k), el('span', 'print-count-number', String(totals[k])), el('span', 'print-count-species', TEXT.speciesName[k].toLowerCase()));
+    sum.append(one);
+  }
+  const list = el('div', 'print-count-list');
+  side.append(sum, list);
+  body.append(mapBox, side);
+  const foot = countFooter({ scale: 1 });
+  s.append(header(title, count.date, sub), body, foot);
+  pages.append(s);
+
+  // As many fields beside the map as fit; the rest on the next sheet.
+  const { table, body: rows } = countTable([], count.entries, true);
+  list.append(table);
+  const rest = [];
+  for (const f of fields) {
+    if (rest.length) { rest.push(f); continue; }
+    const tr = countTable([f], count.entries, false).body.firstChild;
+    rows.append(tr);
+    if (list.scrollHeight > list.clientHeight + 1 && rows.children.length > 1) {
+      tr.remove();
+      rest.push(f);
+    }
+  }
+  if (!fields.length) list.append(el('div', 'print-sub', TEXT.printCountEmpty));
+
+  const box = { w: mapBox.clientWidth / MM, h: mapBox.clientHeight / MM };
+  const outline = areas.flatMap((a) => a.outline);
+  const bounds = outline.length
+    ? boundsOf([{ pts: outline.map((p) => p.join(',')).join(' ') }])
+    : boundsOf(WORLD.fields.slice(0, 1));
+  const layout = fitLayout(bounds, box);
+  mapBox.append(buildCountMap(layout, count.entries, fields, areas));
+  foot.replaceWith(countFooter(layout));
+
+  // The rest of the fields on a second sheet, in columns side by side.
+  let i = 0;
+  while (i < rest.length) {
+    const next = sheet('landscape', 'print-list print-count-more');
+    next.append(header(title + TEXT.printContinued, count.date, sub));
+    const columns = el('div', 'print-list-body print-count-columns');
+    next.append(columns);
+    pages.append(next);
+    let column = null;
+    while (i < rest.length) {
+      if (!column) {
+        column = countTable([], count.entries, false);
+        columns.append(column.table);
+      }
+      const tr = countTable([rest[i]], count.entries, false).body.firstChild;
+      column.body.append(tr);
+      if (columns.scrollHeight > columns.clientHeight + 1 && column.body.children.length > 1) {
+        tr.remove();
+        if (columns.children.length >= 3) break;
+        column = null;
+        continue;
+      }
+      i++;
+    }
+  }
+  fitPreview();
+}
+
+/** Opens the pages of one count from the counts overview (CNT-11). */
+export function printCount(id) {
+  const count = countToPrint(id);
+  if (!count) return;
+  mode = { kind: 'count', id, name: count.name, date: count.date };
+  titleBefore = $('#printTitle').value;
+  $('#printTitle').value = '';
+  $('#printTitle').placeholder = count.name;
+  $('#printView').classList.add('count-mode');
+  document.body.classList.add('print-open');
+  $('#printView').hidden = false;
+  renderPrintPages();
+}
+
 function fitPreview() {
   const pages = $('#printPages');
   const first = pages.querySelector('.print-sheet');
@@ -565,13 +825,17 @@ export function renderPrintPages() {
   // Measured at full size: the preview is scaled down only afterwards.
   pages.style.zoom = '';
   images = [];
+  if (mode.kind === 'count') {
+    renderCountPages(pages);
+    return;
+  }
   const groups = printGroups(WORLD.fields, state.fieldsData, picked);
   if (!groups.length) return;
   const title = $('#printTitle').value.trim() || TEXT.printDefaultTitle;
   const date = parseDateInput($('#printDate').value) || isoDate();
   const counts = chosenCounts();
   const chosen = groups.flatMap((g) => g.fields);
-  const layout = chooseLayout(boundsOf(chosen.map((f) => worldField(f.id))));
+  const layout = chooseLayout(boundsOf(chosen));
 
   // The overview: all chosen traques on one map.
   const days = [...new Set(groups.map((g) => g.day).filter((d) => d !== null))].map(TEXT.dayName);
@@ -622,6 +886,14 @@ function closePages() {
   document.body.classList.remove('print-open');
   $('#printView').hidden = true;
   $('#printPages').innerHTML = '';
+  if (mode.kind === 'count') {
+    // Back to the map, as before printing the count.
+    mode = { kind: 'traques' };
+    $('#printView').classList.remove('count-mode');
+    $('#printTitle').value = titleBefore;
+    $('#printTitle').placeholder = TEXT.printDefaultTitle;
+    return;
+  }
   $('#printBar').hidden = false;
   refreshPrintBar();
 }
@@ -641,7 +913,9 @@ async function printPages() {
   button.textContent = TEXT.printGo;
   // The browser suggests the page title as the name of the pdf.
   savedTitle = document.title;
-  document.title = pdfTitle($('#printTitle').value.trim() || TEXT.printDefaultTitle, $('#printDate').value);
+  document.title = mode.kind === 'count'
+    ? pdfTitle($('#printTitle').value.trim() || mode.name, mode.date)
+    : pdfTitle($('#printTitle').value.trim() || TEXT.printDefaultTitle, $('#printDate').value);
   window.print();
   setTimeout(restoreTitle, 1000);
 }

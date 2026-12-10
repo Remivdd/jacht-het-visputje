@@ -77,7 +77,8 @@ const SEED = {
 // Test accounts. Uids are set by the fake, or by the Auth emulator when it creates them.
 const USERS = {
   bewerker: { email: 'bewerker@visputje.test', password: 'Bewerker-test-1', uid: 'uidBewerker', member: { name: 'Bewerker Test', role: 'bewerker' } },
-  lid: { email: 'lid@visputje.test', password: 'Lid-test-1', uid: 'uidLid', member: { name: 'Lid Test', role: 'lid' } },
+  // Signs in with a user name, like the shared account (AUTH-06).
+  lid: { login: 'Lid_Test', email: 'lid_test@jacht-visputje.firebaseapp.com', password: 'Lid-test-1', uid: 'uidLid', member: { name: 'Lid Test', role: 'lid' } },
   beheerder: { email: 'beheerder@visputje.test', password: 'Beheerder-test-1', uid: 'uidBeheerder', member: { name: 'Beheerder Test', role: 'beheerder' } },
   // Has an account but no membership yet.
   nieuw: { email: 'nieuw@visputje.test', password: 'Nieuw-test-1', uid: 'uidNieuw', member: null },
@@ -324,6 +325,7 @@ async function main() {
     await page.mouse.up();
     await page.waitForTimeout(100);
   }
+  const sheetOpen = () => page.$eval('#sheet', (el) => el.classList.contains('show'));
   async function tapWorld(wx, wy) {
     const p = await toScreen(wx, wy);
     await page.mouse.click(p.x, p.y);
@@ -357,7 +359,7 @@ async function main() {
   }
   async function signIn(user, password = user.password) {
     await page.waitForSelector('#authForm', { state: 'visible' });
-    await page.fill('#authEmail', user.email);
+    await page.fill('#authEmail', user.login || user.email);
     await page.fill('#authPassword', password);
     await page.click('#authSubmit');
     await page.waitForTimeout(500);
@@ -494,6 +496,62 @@ async function main() {
     await page.waitForTimeout(400);
     await shot('paneel-dicht');
 
+    // TRQ-06: a field split in two by a line; each part gets its own traque.
+    const viewBeforeSplit = await toScreen(FIELD.x, FIELD.y);
+    await tapWorld(FIELD.x, FIELD.y);
+    await page.waitForTimeout(300);
+    check(await page.isVisible('#splitBtn') && !(await page.isVisible('#splitClearBtn')), 'a field that is not split can be split');
+    await page.click('#splitBtn');
+    await page.waitForTimeout(800);
+    check(await page.isVisible('#splitBar') && !(await page.isVisible('#sheet.show')), 'splitting shows its bar instead of the panel');
+    await tapWorld(6150, 8500);
+    check(/tweede punt/.test(await text('#splitBarHint')), 'after the first point the app asks for the second');
+    await tapWorld(6200, 8630);
+    await waitForText('#toast', /Veld gesplitst/);
+    await page.waitForTimeout(400);
+    check(!(await page.isVisible('#splitBar')) && await sheetOpen(), 'the field is split and its first part is open');
+    check(/deel 1/.test(await text('#splitInfo')) && await page.inputValue('#traqueInput') === '2B', 'both parts start in the traque of the field');
+    check((await page.$$('#cutG .cut-handle')).length === 2, 'a bewerker gets two handles to move the line');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(300);
+    await tapWorld(6240, 8600);
+    await page.waitForTimeout(300);
+    check(/deel 2/.test(await text('#splitInfo')), 'tapping the other part opens part 2');
+    await page.fill('#traqueInput', '2c');
+    await page.press('#traqueInput', 'Enter');
+    await waitForText('#toast', /traque 2C/);
+    await page.waitForTimeout(400);
+    const splitCodes = await page.$$eval('#traqueG .traque-badge', (all) => all.map((b) => b.dataset.traque).sort().join());
+    check(splitCodes === '1,2B,2C', 'part 2 in traque 2C, part 1 still in 2B: ' + splitCodes);
+    check(await page.getAttribute('#traqueG .traque-badge[data-traque="2C"] rect', 'fill') === '#16a34a', 'traque C of a day is green');
+    check((await page.$$('#traqueG .cut-line')).length === 1, 'the line that splits the field is on the map');
+    // Dragging a handle moves the line.
+    const lineBefore = await page.getAttribute('#traqueG .cut-line', 'x1');
+    const handle = await page.locator('#cutG .cut-handle').first().boundingBox();
+    const hx = handle.x + handle.width / 2;
+    const hy = handle.y + handle.height / 2;
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    await page.mouse.move(hx + 15, hy, { steps: 4 });
+    await page.mouse.move(hx + 30, hy, { steps: 4 });
+    await page.mouse.up();
+    await waitForText('#toast', /Lijn verschoven/);
+    await page.waitForTimeout(400);
+    check(await page.getAttribute('#traqueG .cut-line', 'x1') !== lineBefore, 'dragging a handle moves the line');
+    check(await sheetOpen() && /deel 2/.test(await text('#splitInfo')), 'moving the line keeps the panel open');
+    await shot('veld-gesplitst');
+    // Whole again: the field keeps the traque of part 1, for the steps below.
+    await page.click('#splitClearBtn');
+    await waitForText('#toast', /weer één geheel/);
+    await page.waitForTimeout(400);
+    check((await page.$$('#traqueG .cut-line')).length === 0 && await page.inputValue('#traqueInput') === '2B', 'clearing the split makes the field whole again, in 2B');
+    check(!(await page.isVisible('#splitInfo')) && (await page.$$('#cutG .cut-handle')).length === 0, 'no parts and no handles any more');
+    await page.click('#sheetClose');
+    await page.waitForTimeout(300);
+    // Splitting zoomed in on the field: back to the view from before.
+    await focus(FIELD.x, FIELD.y, viewBeforeSplit.scale, { x: viewBeforeSplit.x, y: viewBeforeSplit.y });
+    await settle(300);
+
     await page.click('#fabPin');
     await page.waitForTimeout(300);
     await tapWorld(FIELD.x - 200, FIELD.y - 200);
@@ -615,6 +673,9 @@ async function main() {
     await page.click(countRow + ' .count-main');
     await page.waitForTimeout(300);
     check(await badgeCount() === 2, 'choosing the count shows it again: hazen and fazanten');
+    // CNT-10: the whole counted area gets a line around it, with the name of the count.
+    check((await page.$$('#countAreaG .count-area-line')).length === 1, 'a line around the counted area');
+    check(/Voorjaarstelling/.test(await text('#countAreaG .count-area-name')), 'the name of the count beside its area');
     await page.click('.tab[data-id="10200072"]');
     await settle(800);
     await focus(FIELD.x, FIELD.y, 1.2, { x: 195, y: 420 });
@@ -729,6 +790,7 @@ async function main() {
     // AUTH-05: a lid can read and write notes, but not count, place pins or draw.
     await signIn(USERS.lid);
     await waitForText('#syncStatus', /Verbonden/);
+    check(await text('#accountEmail') === 'lid_test', 'signed in with a user name, shown by that name (AUTH-06)');
     check(!(await page.isVisible('#fabPin')) && !(await page.isVisible('#fabDraw')), 'no pin and draw buttons for a lid');
     await page.click('.tab[data-id="10200072"]');
     await settle(800);
@@ -748,7 +810,8 @@ async function main() {
     // A lid looks at counts, but does not start, resume or close one.
     await page.click('#countsToggle');
     check(!(await page.isVisible('#newCountBtn')), 'a lid cannot start a count');
-    check((await page.$$('#countsList .count-actions button')).length === 0, 'a lid cannot resume, close or open a count');
+    check((await page.$$('#countsList .count-actions button:not(.count-print)')).length === 0, 'a lid cannot resume, close or open a count');
+    check((await page.$$('#countsList .count-print')).length >= 2, 'a lid can print every count');
     await page.click('#countsList .count-row[data-status="closed"] .count-main');
     await page.waitForTimeout(300);
     await tapWorld(FIELD.x, FIELD.y);
@@ -760,7 +823,6 @@ async function main() {
     await page.waitForTimeout(300);
 
     // PRT-01: anyone, a lid too, picks whole days, traques or single fields to print.
-    const sheetOpen = () => page.$eval('#sheet', (el) => el.classList.contains('show'));
     await page.click('#printToggle');
     check(await page.isVisible('#printBar') && !(await page.isVisible('#countsToggle')), 'choosing what to print hides the other map buttons');
     check(/tik de velden aan/.test(await text('#printBarHint')) && await page.isDisabled('#printNext'), 'nothing chosen yet, no pages yet');
@@ -841,8 +903,23 @@ async function main() {
     check(await page.$('.field-shape.print-pick') === null && await page.isVisible('#countsToggle'), 'cancel clears the choice and brings back the map buttons');
     await tapWorld(FIELD.x, FIELD.y);
     check(await sheetOpen(), 'after printing a tap opens the field panel again');
+    check(!(await page.isVisible('#splitBtn')), 'a lid cannot split a field');
     await page.click('#sheetClose');
     await page.waitForTimeout(300);
+
+    // CNT-11: a count printed on one sheet: the map of the counted area, totals, a row per field.
+    await page.click('#countsToggle');
+    await page.click('#countsList .count-row[data-status="closed"] .count-print');
+    await page.waitForSelector('#printView .print-count-sheet');
+    await page.waitForTimeout(800);
+    check((await page.$$('#printView .print-count-sheet')).length === 1 && (await page.$$('#printView .print-sheet')).length === 1, 'a count is printed on one sheet');
+    check(await page.$$eval('.print-count-sheet tbody tr', (r) => r.length) === 1, 'one row per counted field');
+    check(/3/.test(await text('.print-count-totals')), 'the totals of the count on the sheet: ' + await text('.print-count-totals'));
+    check(!(await page.isVisible('#printDate')), 'no date or count to choose for a count');
+    await shot('telling-afdrukken');
+    await page.click('#printBack');
+    await page.waitForTimeout(400);
+    check(await page.isHidden('#printView') && await page.isHidden('#printBar'), 'back from a count goes straight to the map');
     await signOut();
 
     // DAT-02: the beheerder makes a backup, with the data straight from the server.

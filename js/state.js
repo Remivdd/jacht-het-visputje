@@ -4,10 +4,15 @@ import { DEFAULT_DRAW_COLOR } from './config.js';
 export const state = {
   // Map view: world coordinates are drawn at (x * scale + tx, y * scale + ty).
   scale: 1, tx: 0, ty: 0, minScale: 1, maxScale: 8,
-  // Map mode, see docs/flow.md section 1: view | pin-new | draw-dot | draw-arrow | print-select
+  // Map mode, see docs/flow.md section 1: view | pin-new | draw-dot | draw-arrow | print-select | split
   mode: 'view',
   drawColor: DEFAULT_DRAW_COLOR,
   selectedFieldId: null,
+  // The part of a split field that is open in the panel: 0 whole field, 1 or 2 (TRQ-06).
+  selectedPart: 0,
+  // Splitting a field: which field, and the first point tapped.
+  splitField: null,
+  splitStart: null,
   // Synced from Firestore
   fieldsData: {},
   pins: [],

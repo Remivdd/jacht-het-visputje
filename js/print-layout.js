@@ -1,6 +1,7 @@
 // The layout of the printed pages (PRT-01 to PRT-03): which part of the map, at which
 // scale, and how the chosen fields are grouped and labelled. No DOM, so it is unit tested.
 import { traqueOf, traqueColor, traqueDay, compareTraques } from './traques.js';
+import { fieldPieces } from './field-parts.js';
 
 /** CSS pixels per millimetre: printing uses 96 CSS pixels per inch. */
 export const MM = 96 / 25.4;
@@ -81,25 +82,33 @@ export function overlaps(a, b) {
 /**
  * The chosen fields per traque, for the pages. Traques day by day and letter by letter,
  * fields without a traque last. Within a traque the fields go from north to south and are
- * numbered 1, 2, 3 on its own page.
- * Returns [{ code, day, color, fields: [{ id, label, notes, cx, cy }] }]; code, day
- * and color are null for the fields without a traque.
+ * numbered 1, 2, 3 on its own page. Each part of a split field (TRQ-06) counts as a field
+ * of its own, in the traque of that part.
+ * Returns [{ code, day, color, fields: [{ id, fieldId, part, pts, label, notes, cx, cy,
+ * countId }] }]; code, day and color are null for the fields without a traque. countId is
+ * the field whose counts go with it: counts belong to a whole field, so only its first
+ * chosen part gets them.
  * @param {Array} fields      WORLD.fields
  * @param {object} fieldsData the documents in `fields`, by id
- * @param {Iterable} chosen   ids of the chosen fields
+ * @param {Iterable} chosen   ids of the chosen fields and parts ("v12", "v12#2")
  */
 export function printGroups(fields, fieldsData, chosen) {
   const ids = new Set(chosen);
   const groups = new Map();
-  for (const f of fields) {
-    if (!ids.has(f.id)) continue;
-    const d = fieldsData[f.id] || {};
-    const code = traqueOf(d);
+  const counted = new Set();
+  for (const p of fieldPieces(fields, fieldsData)) {
+    // A field chosen whole and split afterwards: both parts.
+    if (!ids.has(p.id) && !(p.part && ids.has(p.fieldId))) continue;
+    const d = fieldsData[p.fieldId] || {};
+    const code = traqueOf({ traque: p.value });
     const key = code === null ? '' : code;
     if (!groups.has(key)) groups.set(key, { code, day: code === null ? null : traqueDay(code), color: traqueColor(code), fields: [] });
     groups.get(key).fields.push({
-      id: f.id, notes: typeof d.notes === 'string' ? d.notes : '', cx: f.cx, cy: f.cy,
+      id: p.id, fieldId: p.fieldId, part: p.part, pts: p.pts, cx: p.cx, cy: p.cy,
+      notes: typeof d.notes === 'string' ? d.notes : '',
+      countId: counted.has(p.fieldId) ? null : p.fieldId,
     });
+    counted.add(p.fieldId);
   }
   const list = [...groups.values()].sort((a, b) => {
     if (a.code === null) return 1;

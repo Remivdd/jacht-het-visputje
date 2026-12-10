@@ -31,6 +31,9 @@ De app is een gewone webpagina die je op het beginscherm van je gsm zet (PWA). E
 | `js/sheet.js` | Veldpaneel: traquenummer, beschrijving en telling |
 | `js/traques.js` | Traquecodes (1A, 1B, 2A), hun kleur en dag, en bij welke traque een pijl hoort (rekenwerk met tests) |
 | `js/traque-days.js` | In de legende de traques per dag tonen of verbergen, onthouden op het toestel |
+| `js/field-parts.js`, `js/field-split.js` | Een veld in twee delen splitsen met een lijn (rekenwerk met tests); de lijn tekenen, verslepen en wissen |
+| `js/count-area.js` | De lijn rond het getelde gebied van een telling (rekenwerk met tests) |
+| `js/login-name.js` | Aanmelden met een naam in plaats van een e-mailadres (met tests) |
 | `js/counts.js`, `js/counts-panel.js` | Tellingen per datum: totalen, volgorde en datums (met tests); het overzicht, starten, verder tellen en afsluiten |
 | `js/active-count.js` | De telling waarin dit toestel telt, bewaard op het toestel |
 | `js/print-layout.js`, `js/print.js` | Afdrukken: uitsnede, schaal en nummers (rekenwerk met tests); dagen, traques of velden kiezen, het overzicht en een pagina per traque, het afdrukvenster |
@@ -126,6 +129,8 @@ Een back-up vooraf kan niet: de testregels van de database zijn verlopen en die 
    - *lid*: kijken en notities schrijven
    - *bewerker*: ook tellen, pinnen zetten en tekenen
    - *beheerder*: ook leden beheren en back-ups maken
+
+Een gedeeld account, zonder eigen e-mailadres: maak in stap 2 een account met als e-mailadres een naam gevolgd door `@jacht-visputje.firebaseapp.com`, bv. `jacht_visput@jacht-visputje.firebaseapp.com`, en geef het in stap 3 de rol *bewerker*. In de app meld je je dan aan met alleen de naam, `jacht_visput`. Kies een sterk wachtwoord en deel het alleen met de jagers. "Wachtwoord vergeten?" werkt niet voor zo'n account: je past het wachtwoord aan in *Authentication*, *Users*, bij het account. Wat iemand met een gedeeld account doet, staat op naam van dat account, niet van de jager.
 
 Iemand uitsluiten: het document van die persoon in `members` verwijderen, of het account uitschakelen in *Authentication*.
 

@@ -58,6 +58,14 @@ export const TEXT = {
   dot: 'Bolletje',
   arrowTapEnd: 'Tik nu op het eindpunt van de pijl',
 
+  splitHint: 'Tik twee punten: de lijn loopt erdoor, over het hele veld.',
+  splitSecond: 'Tik nu het tweede punt.',
+  splitMisses: 'Deze lijn snijdt het veld niet in twee. Probeer opnieuw.',
+  splitDone: 'Veld gesplitst. Tik een deel aan om er een traque aan te geven.',
+  splitMoved: 'Lijn verschoven.',
+  splitCleared: 'Het veld is weer één geheel.',
+  splitPart: (part) => 'Gesplitst veld: je bewerkt deel ' + part + '. Tik het andere deel aan voor zijn traque.',
+  splitPartLid: (part) => 'Gesplitst veld: dit is deel ' + part + '.',
   traqueInvalid: 'Typ de dag en een letter, bv. 1A of 2C, of maak het vak leeg.',
   traqueSaved: (code) => (code === null ? 'Veld zit in geen traque meer' : 'Veld zit in traque ' + code),
   dayName: (day) => 'Dag ' + day,
@@ -106,10 +114,10 @@ export const TEXT = {
       case 'auth/wrong-password':
       case 'auth/user-not-found':
       case 'auth/invalid-email':
-        return 'E-mail of wachtwoord klopt niet.';
+        return 'Naam of wachtwoord klopt niet.';
       case 'auth/missing-password':
       case 'auth/missing-email':
-        return 'Vul je e-mail en wachtwoord in.';
+        return 'Vul je naam of e-mail en je wachtwoord in.';
       case 'auth/too-many-requests':
         return 'Te veel pogingen. Probeer het over enkele minuten opnieuw.';
       case 'auth/network-request-failed':
@@ -127,6 +135,7 @@ export const TEXT = {
     error: 'De gegevens konden niet geladen worden. Herlaad de app.',
   },
   resetNeedsEmail: 'Vul eerst je e-mailadres in.',
+  resetForName: 'Bij een gebruikersnaam stelt de beheerder een nieuw wachtwoord in.',
   resetSent: 'Als dit adres gekend is, krijg je een mail om een nieuw wachtwoord te kiezen.',
   roleLabel: { lid: 'Lid', bewerker: 'Bewerker', beheerder: 'Beheerder' },
   noEditRight: 'Daarvoor heb je bewerkrecht nodig. Vraag het aan de beheerder.',
@@ -171,6 +180,12 @@ export const TEXT = {
   printNorth: 'N',
   printMadeOn: (date) => 'Jacht Het Visputje, afgedrukt op ' + date,
   printCountLine: (name) => 'Telling: ' + name,
+  printTotal: 'Totaal',
+  printCountArea: 'Geteld gebied',
+  printCountedField: 'Geteld veld',
+  printCountedFields: (n) => (n === 1 ? '1 veld geteld' : n + ' velden geteld'),
+  printCountEmpty: 'In deze telling is nog niets geteld.',
+  countPrint: 'Afdrukken',
 
   geoSearching: 'Bezig met zoeken naar je locatie...',
   geoUnsupported: 'Geolocatie wordt niet ondersteund door deze browser.',
