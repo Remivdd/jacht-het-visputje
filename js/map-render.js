@@ -10,7 +10,8 @@ import {
 } from './traques.js';
 import { LEGACY_COUNT, formatDate } from './counts.js';
 import { isDayShown } from './traque-days.js';
-import { countedAreas } from './count-area.js';
+import { countedAreas, areaHectares } from './count-area.js';
+import { metresPerPixel } from './print-layout.js';
 import { fieldPieces, isSplit, cutSegment } from './field-parts.js';
 import { TEXT } from './texts.js';
 
@@ -299,7 +300,7 @@ function renderCountArea(counts) {
     label.dataset.y = area.top.y;
     const totals = SPECIES.map((k, i) => speciesBadge(k, area.totals[k], (i - 1) * 64, 0, 'count-area-total'));
     const text = svgEl('text', { class: 'count-area-name', y: -36, 'font-size': '18' });
-    text.textContent = name;
+    text.textContent = name + ' · ' + TEXT.hectares(areaHectares(WORLD.fields, area.outline, metresPerPixel(WORLD)));
     label.append(text, ...totals);
     g.appendChild(label);
   }

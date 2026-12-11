@@ -71,7 +71,7 @@ Afsluiten (CNT-08):
 
 Overzicht (CNT-07): open tellingen eerst, dan op datum (nieuwste eerst), de oude telling zonder datum onderaan (CNT-09). De totalen lopen mee terwijl er geteld wordt. Een telling aantikken toont ze op de kaart; nog eens tikken verbergt ze.
 
-Bekijken (CNT-10): een getoonde telling krijgt een witte stippellijn rond het hele getelde gebied, ook rond de velden ertussen waar niets geteld is. Erboven staan de naam, de datum en de totalen per soort; op de velden de aantallen. De kaart schuift naar dat gebied.
+Bekijken (CNT-10): een getoonde telling krijgt een witte stippellijn rond het hele getelde gebied, ook rond de velden ertussen waar niets geteld is. Erboven staan de naam, de datum, de oppervlakte van het gebied in hectare (CNT-12) en de totalen per soort; op de velden de aantallen. De kaart schuift naar dat gebied. Ook in het overzicht en op de afdruk staat de oppervlakte, bv. "14 velden · gebied 63,2 ha".
 
 Afdrukken (CNT-11): "Afdrukken" bij een telling in het overzicht opent meteen het voorbeeld: één liggend blad met links de kaart van het getelde gebied en rechts de totalen en een rij per geteld veld (het nummer op de kaart en de aantallen per soort), met onderaan het totaal. Titel aanpasbaar; datum en telling liggen vast. "Terug" gaat naar de kaart.
 

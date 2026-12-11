@@ -1,6 +1,7 @@
 // The area a count covers (CNT-10): one outline around the counted fields, the fields in
 // between included, so you see where was counted and where not. Pure: no DOM.
-import { pointsOf } from './traques.js';
+import { pointsOf, polygonArea, pointInPolygon } from './traques.js';
+import { centroid } from './field-parts.js';
 import { SPECIES } from './config.js';
 import { countOf } from './geometry.js';
 
@@ -81,4 +82,27 @@ export function countedAreas(fields, entries, reach = AREA_REACH, margin = AREA_
     return { fieldIds: group.map((f) => f.id), outline, top: { x: topPoint[0], y: topPoint[1] }, totals };
   });
   return areas.sort((a, b) => b.fieldIds.length - a.fieldIds.length);
+}
+
+/**
+ * The size of a counted area in hectares (CNT-12): every field whose middle lies inside its
+ * outline, those where nothing was counted included, as the outline shows on the map.
+ * @param {Array} fields        WORLD.fields
+ * @param {Array} outline       [[x, y], ...] from countedAreas
+ * @param {number} metresPerPx  metres per map pixel
+ */
+export function areaHectares(fields, outline, metresPerPx) {
+  const box = boxOf(outline);
+  let px = 0;
+  for (const f of fields) {
+    const c = Number.isFinite(f.cx) ? { x: f.cx, y: f.cy } : centroid(pointsOf(f.pts));
+    if (c.x < box.x1 || c.x > box.x2 || c.y < box.y1 || c.y > box.y2) continue;
+    if (pointInPolygon(c.x, c.y, outline)) px += polygonArea(f.pts);
+  }
+  return px * metresPerPx * metresPerPx / 10000;
+}
+
+/** The hectares of all counted areas of a count together. */
+export function countedHectares(fields, areas, metresPerPx) {
+  return areas.reduce((sum, a) => sum + areaHectares(fields, a.outline, metresPerPx), 0);
 }

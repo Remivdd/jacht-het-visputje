@@ -654,7 +654,7 @@ async function main() {
     check(order === 'open,legacy', 'open count first, the old count last: ' + order);
     const total = (row, k) => text(row + ' .count-total[data-species="' + k + '"] .count-number');
     check(await total(countRow, 'hazen') === '3' && await total(countRow, 'patrijzen') === '0' && await total(countRow, 'fazanten') === '1', 'overview shows the totals of the count');
-    check(/Geluwe · 1 veld/.test(await text(countRow + ' .count-region')), 'overview shows where was counted: ' + await text(countRow + ' .count-region'));
+    check(/Geluwe · 1 veld · gebied \d+,\d ha$/.test(await text(countRow + ' .count-region')), 'overview shows where was counted and how large the area is: ' + await text(countRow + ' .count-region'));
     check((await text(countRow + ' .count-meta')) === todayNl + ' · Open', 'overview shows the date and that it is open');
     check(await page.isVisible(countRow + ' .count-here'), 'overview says that this phone counts in it');
     check(await total(legacyRow, 'hazen') === '2' && await total(legacyRow, 'patrijzen') === '0', 'the old count keeps its numbers (CNT-09)');
@@ -675,7 +675,7 @@ async function main() {
     check(await badgeCount() === 2, 'choosing the count shows it again: hazen and fazanten');
     // CNT-10: the whole counted area gets a line around it, with the name of the count.
     check((await page.$$('#countAreaG .count-area-line')).length === 1, 'a line around the counted area');
-    check(/Voorjaarstelling/.test(await text('#countAreaG .count-area-name')), 'the name of the count beside its area');
+    check(/Voorjaarstelling · .* · \d+,\d ha$/.test(await text('#countAreaG .count-area-name')), 'the name of the count and the size of its area: ' + await text('#countAreaG .count-area-name'));
     await page.click('.tab[data-id="10200072"]');
     await settle(800);
     await focus(FIELD.x, FIELD.y, 1.2, { x: 195, y: 420 });

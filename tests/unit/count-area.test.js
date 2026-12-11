@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { convexHull, countedAreas, AREA_REACH, AREA_MARGIN } from '../../js/count-area.js';
+import { convexHull, countedAreas, areaHectares, countedHectares, AREA_REACH, AREA_MARGIN } from '../../js/count-area.js';
+import { TEXT } from '../../js/texts.js';
 
 const square = (id, x, y, size = 100) => ({ id, pts: [x, y, x + size, y, x + size, y + size, x, y + size].reduce((a, v, i) => a + (i % 2 ? ',' : (i ? ' ' : '')) + v, '') });
 
@@ -34,4 +35,23 @@ test('CNT_10_countArea_CountsFarApartGetTheirOwnOutline', () => {
   const areas = countedAreas(fields, { a: { hazen: 1 }, b: { hazen: 1 }, c: { fazanten: 3 } });
   assert.deepEqual(areas.map((a) => a.fieldIds), [['a', 'b'], ['c']]);
   assert.deepEqual(countedAreas(fields, {}), []);
+});
+
+test('CNT_12_countArea_TheCountedAreaInHectares', () => {
+  // Three fields of 100 by 100 map pixels in a row; a and c counted, b in between not.
+  // At 0.5 m per pixel a field is 50 by 50 m: 0.25 ha.
+  const fields = [square('a', 0, 0), square('b', 150, 0), square('c', 300, 0), square('far', 2000, 0)];
+  const entries = { a: { hazen: 2 }, c: { patrijzen: 1 } };
+  const [area] = countedAreas(fields, entries);
+  assert.equal(areaHectares(fields, area.outline, 0.5), 0.75, 'the field in between counts along, the far one not');
+  // A field with its middle given, as on the map.
+  const withMiddle = fields.map((f, i) => ({ ...f, cx: [50, 200, 350, 2050][i], cy: 50 }));
+  assert.equal(areaHectares(withMiddle, area.outline, 0.5), 0.75);
+  // Two areas far apart: added up.
+  const two = countedAreas(fields, { ...entries, far: { hazen: 1 } });
+  assert.equal(countedHectares(fields, two, 0.5), 1);
+  assert.equal(countedHectares(fields, [], 0.5), 0);
+  assert.equal(TEXT.hectares(63.249), '63,2 ha');
+  assert.equal(TEXT.hectares(0.75), '0,8 ha');
+  assert.equal(TEXT.countArea(12), 'gebied 12,0 ha');
 });

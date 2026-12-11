@@ -77,6 +77,9 @@ export const TEXT = {
   countOpen: 'Open',
   countClosed: 'Afgesloten',
   countFields: (n) => (n === 1 ? '1 veld' : n + ' velden'),
+  // The whole counted area, the fields in between included (CNT-12): "gebied 63,2 ha".
+  hectares: (ha) => (Math.round(ha * 10) / 10).toFixed(1).replace('.', ',') + ' ha',
+  countArea: (ha) => 'gebied ' + TEXT.hectares(ha),
   countsEmpty: 'Nog geen tellingen.',
   countShown: 'Op de kaart. Tik om te verbergen.',
   countTapToShow: 'Tik om op de kaart te tonen.',

@@ -281,6 +281,10 @@ Op vraag van Remi: een traque kan maar een deel van een veld gebruiken; straatna
 - Tellingen en de beschrijving blijven bij het hele veld. Op een afdruk staan de aantallen van een gesplitst veld maar bij één deel, zodat ze niet dubbel geteld worden.
 - Velden die meer dan ongeveer 300 m uit elkaar liggen, krijgen elk een eigen lijn rond hun getelde gebied, zodat de lijn geen grote stukken zonder telling omvat.
 
+## Na mijlpaal 11: hectaren bij een telling (11/12/2026)
+
+Op vraag van Remi staat bij elke telling de oppervlakte van het getelde gebied (CNT-12): de velden binnen de lijn rond het gebied, ook die waar niets geteld is. In het overzicht, bij het afsluiten, op de kaart en op de afdruk. Nieuwe unit test; de browsertest controleert de tekst in het overzicht en op de kaart (37 stappen, geen problemen). Geen nieuwe databaseregels nodig.
+
 ## Veiligheidscontrole na mijlpaal 8 (09/12/2026)
 
 Geen kwetsbaarheden. Nagekeken: wie een telling mag starten, afsluiten en opnieuw openen; tellen alleen in een bestaande, open telling en nooit in een andere telling of een ander veld dan het id zegt; niemand verwijdert; namen van tellingen komen overal als gewone tekst op het scherm; het nummer van de telling op de gsm kan geen andere plaats in de database aanwijzen.
