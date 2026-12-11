@@ -77,6 +77,26 @@ export const TEXT = {
   countOpen: 'Open',
   countClosed: 'Afgesloten',
   countFields: (n) => (n === 1 ? '1 veld' : n + ' velden'),
+  // Turning the old count into the count of September 2026 (CNT-13).
+  legacyFixWhat: (name, date, t) => 'De oude telling wordt "' + name + '" van ' + date + ', afgesloten: '
+    + t.hazen + ' hazen (de oude fazanten), ' + t.patrijzen + ' patrijzen, 0 fazanten, op '
+    + (t.fields === 1 ? '1 veld' : t.fields + ' velden') + '. Daarna verdwijnt "Oude telling" uit het overzicht.',
+  legacyFixTraques: (given, kept, skipped) => [
+    'De oude getallen bij hazen worden traques van dag 1: 1 wordt 1A, 2 wordt 1B, enzovoort.',
+    given === 1 ? '1 veld krijgt zo een traque.' : given + ' velden krijgen zo een traque.',
+    kept ? (kept === 1 ? '1 veld heeft al een andere traque en houdt die.' : kept + ' velden hebben al een andere traque en houden die.') : '',
+    skipped ? (skipped === 1 ? '1 veld heeft een getal boven 26 en krijgt geen traque.' : skipped + ' velden hebben een getal boven 26 en krijgen geen traque.') : '',
+  ].filter(Boolean).join(' '),
+  legacyFixKept: (code) => code + ' (blijft)',
+  legacyFixOffline: 'Omzetten kan alleen met verbinding.',
+  legacyFixBusy: 'Bezig met omzetten...',
+  legacyFixDone: (name) => 'Omgezet. "' + name + '" staat bij de tellingen.',
+  legacyFixFailed: (e) => (e && e.code === 'permission-denied'
+    ? 'Niet omgezet: de database weigert het. Er is niets veranderd aan de oude telling.'
+    : 'Niet omgezet. Probeer het opnieuw; er is niets dubbel bewaard.'),
+  // The whole counted area, the fields in between included (CNT-12): "gebied 63,2 ha".
+  hectares: (ha) => (Math.round(ha * 10) / 10).toFixed(1).replace('.', ',') + ' ha',
+  countArea: (ha) => 'gebied ' + TEXT.hectares(ha),
   countsEmpty: 'Nog geen tellingen.',
   countShown: 'Op de kaart. Tik om te verbergen.',
   countTapToShow: 'Tik om op de kaart te tonen.',

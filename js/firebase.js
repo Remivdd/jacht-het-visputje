@@ -7,7 +7,7 @@ import {
 import { getAuth, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
 export {
-  doc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, increment,
+  doc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, increment, writeBatch,
   getDocsFromServer, terminate, clearIndexedDbPersistence,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 

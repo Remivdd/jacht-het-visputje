@@ -16,7 +16,7 @@ import {
   MM, PAGE, chooseLayout, fitLayout, metresPerPixel, scaleBar, overlaps, printGroups, dayAndDate, pdfTitle,
 } from './print-layout.js';
 import { imageLayer, traqueRing, traqueLabel } from './map-render.js';
-import { countedAreas } from './count-area.js';
+import { countedAreas, countedHectares } from './count-area.js';
 import { countTotals, countedTerritories, isOpen } from './counts.js';
 import { flyToFields } from './map-view.js';
 import { fieldPieces, fieldOfPiece, splitPolygon, cutSegment } from './field-parts.js';
@@ -721,7 +721,8 @@ function renderCountPages(pages) {
   const totals = countTotals(count.entries);
   const region = countedTerritories(WORLD.fields, count.entries).map((t) => TERRITORY_NAMES[t] || t);
   const status = count.legacy ? TEXT.countNoDate : (isOpen(count) ? TEXT.countOpen : TEXT.countClosed);
-  const sub = [status, ...region, TEXT.printCountedFields(fields.length)].join('  ·  ');
+  const size = areas.length ? [TEXT.countArea(countedHectares(WORLD.fields, areas, metresPerPixel(WORLD)))] : [];
+  const sub = [status, ...region, TEXT.printCountedFields(fields.length), ...size].join('  ·  ');
 
   const s = sheet('landscape', 'print-count-sheet');
   s.dataset.count = count.id;

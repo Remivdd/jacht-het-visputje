@@ -73,6 +73,7 @@
     <div class="account-email" id="accountEmail"></div>
     <button type="button" class="action-btn admin-only" id="exportBtn">Back-up maken</button>
     <div class="export-info admin-only" id="exportInfo" aria-live="polite"></div>
+    <button type="button" class="action-btn admin-only" id="legacyFixBtn" hidden>Oude telling omzetten</button>
     <button type="button" class="action-btn" id="signOutBtn">Afmelden</button>
   </div>
 
@@ -125,6 +126,26 @@
       <div class="button-row">
         <button type="button" class="small-btn" id="countSummaryCancel">Nog niet</button>
         <button type="button" class="small-btn primary" id="countSummaryConfirm"></button>
+      </div>
+    </div>
+  </div>
+  <div class="count-summary" id="legacyFix" role="dialog" aria-modal="true" aria-labelledby="legacyFixTitle" hidden>
+    <div class="count-summary-box legacy-fix-box">
+      <h3 id="legacyFixTitle">Oude telling omzetten</h3>
+      <p class="legacy-fix-text" id="legacyFixWhat"></p>
+      <p class="legacy-fix-text" id="legacyFixTraques"></p>
+      <label class="legacy-fix-replace" id="legacyFixReplaceRow" hidden><input type="checkbox" id="legacyFixReplace"> Ook traques vervangen die een veld al heeft</label>
+      <div class="legacy-fix-table">
+        <table>
+          <thead><tr><th>Veld</th><th class="num">Oud H / P / F</th><th class="num">Nieuw H / P / F</th><th>Traque</th></tr></thead>
+          <tbody id="legacyFixRows"></tbody>
+        </table>
+      </div>
+      <p class="panel-hint legacy-fix-backup" id="legacyFixBackup">Maak eerst een back-up: sluit dit venster, tik op het poppetje en dan op "Back-up maken".</p>
+      <p class="panel-hint" id="legacyFixInfo" aria-live="polite"></p>
+      <div class="button-row">
+        <button type="button" class="small-btn" id="legacyFixCancel">Annuleren</button>
+        <button type="button" class="small-btn primary" id="legacyFixGo">Omzetten</button>
       </div>
     </div>
   </div>

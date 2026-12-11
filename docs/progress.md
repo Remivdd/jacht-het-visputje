@@ -281,6 +281,19 @@ Op vraag van Remi: een traque kan maar een deel van een veld gebruiken; straatna
 - Tellingen en de beschrijving blijven bij het hele veld. Op een afdruk staan de aantallen van een gesplitst veld maar bij één deel, zodat ze niet dubbel geteld worden.
 - Velden die meer dan ongeveer 300 m uit elkaar liggen, krijgen elk een eigen lijn rond hun getelde gebied, zodat de lijn geen grote stukken zonder telling omvat.
 
+## Na mijlpaal 11: hectaren bij een telling (11/12/2026)
+
+Op vraag van Remi staat bij elke telling de oppervlakte van het getelde gebied (CNT-12): de velden binnen de lijn rond het gebied, ook die waar niets geteld is. In het overzicht, bij het afsluiten, op de kaart en op de afdruk. Nieuwe unit test; de browsertest controleert de tekst in het overzicht en op de kaart (37 stappen, geen problemen). Geen nieuwe databaseregels nodig.
+
+## Na mijlpaal 11: de oude telling omzetten (11/12/2026)
+
+Op vraag van Remi: in de oude telling zonder datum staan bij hazen de traquenummers en bij fazanten de hazen. Een eenmalige knop voor de beheerder zet ze om in "Telling september 2026" van 01/09/2026 (CNT-13, keuzes van Remi: die datum, de oude nummers als traques 1A, 1B... van dag 1, en de oude getallen daarna wissen, na een back-up).
+
+- Nieuwe modules `js/legacy-fix.js` (wat er verandert, met tests) en `js/legacy-fix-panel.js` (voorbeeld en uitvoeren). De back-upknop onthoudt dat er een back-up gemaakt is.
+- Ik heb niets in de echte database gewijzigd: Remi drukt zelf op de knop, na het voorbeeld.
+- Alles gaat in één schrijfbewerking (alles of niets), binnen de bestaande databaseregels: er hoeven geen nieuwe regels geplakt te worden.
+- Getest: 3 nieuwe unit tests (80 in totaal); de browsertest tegen de nep-database (38 stappen) en tegen de emulators met de echte regels (39 stappen), met het voorbeeld, het omzetten, de nieuwe telling in het overzicht en de inhoud van de database achteraf.
+
 ## Veiligheidscontrole na mijlpaal 8 (09/12/2026)
 
 Geen kwetsbaarheden. Nagekeken: wie een telling mag starten, afsluiten en opnieuw openen; tellen alleen in een bestaande, open telling en nooit in een andere telling of een ander veld dan het id zegt; niemand verwijdert; namen van tellingen komen overal als gewone tekst op het scherm; het nummer van de telling op de gsm kan geen andere plaats in de database aanwijzen.

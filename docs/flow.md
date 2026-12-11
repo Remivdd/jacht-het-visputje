@@ -71,7 +71,14 @@ Afsluiten (CNT-08):
 
 Overzicht (CNT-07): open tellingen eerst, dan op datum (nieuwste eerst), de oude telling zonder datum onderaan (CNT-09). De totalen lopen mee terwijl er geteld wordt. Een telling aantikken toont ze op de kaart; nog eens tikken verbergt ze.
 
-Bekijken (CNT-10): een getoonde telling krijgt een witte stippellijn rond het hele getelde gebied, ook rond de velden ertussen waar niets geteld is. Erboven staan de naam, de datum en de totalen per soort; op de velden de aantallen. De kaart schuift naar dat gebied.
+Oude telling omzetten (CNT-13, eenmalig, alleen de beheerder):
+
+1. Maak een back-up: poppetje, "Back-up maken".
+2. In hetzelfde venster: "Oude telling omzetten". Die knop staat er alleen zolang er een oude telling is.
+3. Een voorbeeld toont per veld de oude en de nieuwe getallen (hazen / patrijzen / fazanten) en de traque die het krijgt. Zonder back-up in deze sessie kan je niet verder.
+4. "Omzetten" schrijft alles in één keer: de telling "Telling september 2026" van 01/09/2026, de getallen per veld, de traques, en 0 voor de oude getallen. Daarna is de telling afgesloten en staat ze op de kaart. Lukt het niet, dan verandert er niets aan de oude telling.
+
+Bekijken (CNT-10): een getoonde telling krijgt een witte stippellijn rond het hele getelde gebied, ook rond de velden ertussen waar niets geteld is. Erboven staan de naam, de datum, de oppervlakte van het gebied in hectare (CNT-12) en de totalen per soort; op de velden de aantallen. De kaart schuift naar dat gebied. Ook in het overzicht en op de afdruk staat de oppervlakte, bv. "14 velden · gebied 63,2 ha".
 
 Afdrukken (CNT-11): "Afdrukken" bij een telling in het overzicht opent meteen het voorbeeld: één liggend blad met links de kaart van het getelde gebied en rechts de totalen en een rij per geteld veld (het nummer op de kaart en de aantallen per soort), met onderaan het totaal. Titel aanpasbaar; datum en telling liggen vast. "Terug" gaat naar de kaart.
 

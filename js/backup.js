@@ -11,6 +11,13 @@ import { readFromServer } from './store.js';
 // long for the browser to still count the first tap, so a phone gets a second button.
 let prepared = null;
 let busy = false;
+// Whether a backup was saved since the app was opened: turning the old count into a count
+// with a date asks for one first (CNT-13, DAT-03).
+let made = false;
+
+export function backupMade() {
+  return made;
+}
 
 function showInfo(text) {
   $('#exportInfo').textContent = text;
@@ -43,6 +50,7 @@ function shareable(file) {
 }
 
 function finish(message) {
+  made = true;
   resetBackup();
   showInfo(message);
 }

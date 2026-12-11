@@ -17,6 +17,8 @@ import { toast } from './toast.js';
 import { startCount, closeCount, reopenCount } from './store.js';
 import { flyToFields } from './map-view.js';
 import { hasCounts } from './geometry.js';
+import { countedAreas, countedHectares } from './count-area.js';
+import { metresPerPixel } from './print-layout.js';
 
 const SPECIES_ICONS = { hazen: 'ico-haas', patrijzen: 'ico-patrijs', fazanten: 'ico-fasant' };
 
@@ -78,10 +80,15 @@ export function totalsLine(totals, className = 'count-totals') {
   return line;
 }
 
-/** "In Flanders Fields Geluwe · 3 velden": where was counted (CNT-08). */
+/**
+ * "In Flanders Fields Geluwe · 3 velden · gebied 12,4 ha": where was counted (CNT-08), and
+ * how large the whole counted area is (CNT-12).
+ */
 function regionText(c) {
   const region = countedTerritories(WORLD.fields, c.entries).map((t) => TERRITORY_NAMES[t] || t);
-  return [...region, TEXT.countFields(c.totals.fields)].join(' · ');
+  const areas = countedAreas(WORLD.fields, c.entries || {});
+  const size = areas.length ? [TEXT.countArea(countedHectares(WORLD.fields, areas, metresPerPixel(WORLD)))] : [];
+  return [...region, TEXT.countFields(c.totals.fields), ...size].join(' · ');
 }
 
 function metaText(c) {
@@ -158,6 +165,11 @@ function show(id) {
   state.shownCount = id;
   renderCountsList();
   onChange();
+}
+
+/** Shows a count on the map from elsewhere in the app, for example after the old count was turned into it. */
+export function showCount(id) {
+  show(id);
 }
 
 function select(id) {

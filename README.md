@@ -34,6 +34,7 @@ De app is een gewone webpagina die je op het beginscherm van je gsm zet (PWA). E
 | `js/field-parts.js`, `js/field-split.js` | Een veld in twee delen splitsen met een lijn (rekenwerk met tests); de lijn tekenen, verslepen en wissen |
 | `js/count-area.js` | De lijn rond het getelde gebied van een telling (rekenwerk met tests) |
 | `js/login-name.js` | Aanmelden met een naam in plaats van een e-mailadres (met tests) |
+| `js/legacy-fix.js`, `js/legacy-fix-panel.js` | Eenmalig: de oude telling omzetten in de telling van september 2026 (met tests); voorbeeld en uitvoeren door de beheerder |
 | `js/counts.js`, `js/counts-panel.js` | Tellingen per datum: totalen, volgorde en datums (met tests); het overzicht, starten, verder tellen en afsluiten |
 | `js/active-count.js` | De telling waarin dit toestel telt, bewaard op het toestel |
 | `js/print-layout.js`, `js/print.js` | Afdrukken: uitsnede, schaal en nummers (rekenwerk met tests); dagen, traques of velden kiezen, het overzicht en een pagina per traque, het afdrukvenster |

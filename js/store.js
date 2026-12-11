@@ -6,7 +6,7 @@
 // the change is already in the local copy and shows up in the next snapshot. They only
 // handle a rejection (for example no access), see feedback.js.
 import {
-  db, auth, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, increment,
+  db, auth, doc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, increment, writeBatch,
   getDocsFromServer, terminate, clearIndexedDbPersistence,
 } from './firebase.js';
 
@@ -133,6 +133,26 @@ export function startCount(name, date) {
 export function changeCountEntry(countId, fieldId, species, delta) {
   return track(setDoc(doc(db, 'countEntries', countId + '_' + fieldId),
     { count: countId, field: fieldId, [species]: increment(delta), ...stamp() }, { merge: true }));
+}
+
+/**
+ * Turns the old count without a date into the count `countId` (CNT-13), all or nothing:
+ * what was counted per field in that count, the traques of the fields, and zero for the
+ * old numbers on the fields. `plan` comes from legacyFixPlan.
+ */
+export function applyLegacyFix(countId, plan) {
+  const batch = writeBatch(db);
+  const s = stamp();
+  for (const e of plan.entries) {
+    batch.set(doc(db, 'countEntries', countId + '_' + e.fieldId),
+      { count: countId, field: e.fieldId, hazen: e.hazen, patrijzen: e.patrijzen, fazanten: e.fazanten, ...s });
+  }
+  for (const f of plan.fields) {
+    const data = { hazen: 0, patrijzen: 0, fazanten: 0, ...s };
+    if (f.traque) data.traque = f.traque;
+    batch.set(doc(db, 'fields', f.fieldId), data, { merge: true });
+  }
+  return track(batch.commit());
 }
 
 /** Closes a count (CNT-08). After that nobody counts in it any more. */
