@@ -249,6 +249,38 @@ Op vraag van Remi: traques heten nu 1A, 1B, 1C voor dag 1 en 2A, 2B voor dag 2; 
 - Welke pijl bij welke traque hoort, leidt de app af uit plaats en kleur. Er is niets bijgekomen in de database, en oude pijlen doen gewoon mee.
 - Alle pagina's hebben dezelfde richting (liggend of staand), die van het overzicht; een pdf met wisselende richting drukken niet alle printers goed af.
 
+## Mijlpaal 11: halve velden, tellingen bekijken en afdrukken, één gedeelde login (10/12/2026)
+
+Op vraag van Remi: een traque kan maar een deel van een veld gebruiken; straatnamen groter; een telling toont het hele getelde gebied en kan op één blad worden afgedrukt; aanmelden kan met een naam zoals `jacht_visput`.
+
+**Wat er veranderde**
+
+- Een veld splitsen (TRQ-06): in het veldpaneel "Veld splitsen", dan twee punten tikken. Elk deel krijgt een eigen traque. De lijn versleep je aan haar uiteinden; "Splitsing wissen" maakt het veld weer heel. Op de afdruk is elk deel een veld van zijn traque, met de lijn erop.
+- In de database krijgt een veld twee nieuwe velden: `cut` (de lijn, twee punten) en `traque2` (de traque van deel 2). Zonder `cut` verandert er niets; bestaande velden blijven zoals ze zijn. De databaseregels laten die twee velden toe, met dezelfde controle als `traque`.
+- Straatnamen (MAP-04): 14 px, op elk zoomniveau even groot, zichtbaar tot verder uitgezoomd; op de afdruk 11 in plaats van 8,5.
+- Een telling bekijken (CNT-10): een witte stippellijn rond het hele getelde gebied, ook rond velden ertussen zonder telling, met naam, datum en totalen erboven. De kaart schuift ernaartoe.
+- Een telling afdrukken (CNT-11): knop "Afdrukken" bij elke telling in het overzicht. Eén liggend blad: kaart links, totalen en een rij per veld rechts; wat niet past, loopt door op een tweede blad.
+- Aanmelden met een naam (AUTH-06): wie geen @ typt, meldt zich aan als `naam@jacht-visputje.firebaseapp.com`. Het account maakt Remi in de console; de stappen staan in de README.
+- Nieuwe modules `js/field-parts.js`, `js/field-split.js`, `js/count-area.js`, `js/login-name.js`.
+
+**Hoe gecontroleerd**
+
+- 76 unit tests (nieuw: een veld splitsen, de lijn van rand tot rand, welk deel een tik raakt, traques en afdruk per deel, tellingen niet dubbel geteld, het getelde gebied, een naam als login).
+- 22 regeltests, met een nieuwe: een bewerker splitst een veld en geeft elk deel een traque; een lid niet; een lijn met tekst in plaats van punten of een ongeldige `traque2` wordt geweigerd.
+- De browsertest tegen de nep-database zonder problemen, 37 stappen, en tegen de emulators met de echte regels, 38 stappen. Nieuw: een veld splitsen met twee tikken, deel 2 in een andere traque, de lijn verslepen, de splitsing wissen, de lijn rond het getelde gebied, een telling afdrukken op één blad, aanmelden met een naam, een lid ziet geen knop om te splitsen maar kan wel afdrukken.
+- Apart nagekeken met schermafbeeldingen: een gesplitst veld met twee traques op de kaart, kiezen per deel om af te drukken, de pagina per traque met de lijn erop.
+
+**Eerst nakijken door een mens**
+
+- Eerst de nieuwe regels plakken, dan samenvoegen. Andersom weigert de database elke splitsing, met een melding; de rest van de app werkt gewoon.
+- Een app die nog de vorige versie heeft, toont een gesplitst veld als één veld met de traque van deel 1, tot ze herladen is.
+
+**Keuzes** (stopconditie: eenvoudigste veilige optie)
+
+- Een veld splitst in hoogstens twee delen, met een rechte lijn. Meer delen of een gebogen lijn kan later, als het nodig blijkt.
+- Tellingen en de beschrijving blijven bij het hele veld. Op een afdruk staan de aantallen van een gesplitst veld maar bij één deel, zodat ze niet dubbel geteld worden.
+- Velden die meer dan ongeveer 300 m uit elkaar liggen, krijgen elk een eigen lijn rond hun getelde gebied, zodat de lijn geen grote stukken zonder telling omvat.
+
 ## Veiligheidscontrole na mijlpaal 8 (09/12/2026)
 
 Geen kwetsbaarheden. Nagekeken: wie een telling mag starten, afsluiten en opnieuw openen; tellen alleen in een bestaande, open telling en nooit in een andere telling of een ander veld dan het id zegt; niemand verwijdert; namen van tellingen komen overal als gewone tekst op het scherm; het nummer van de telling op de gsm kan geen andere plaats in de database aanwijzen.

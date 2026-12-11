@@ -92,6 +92,13 @@
       <button type="button" class="small-btn primary" id="printNext">Voorbeeld</button>
     </div>
   </div>
+  <div class="print-bar" id="splitBar" hidden>
+    <div class="print-bar-title">Veld splitsen</div>
+    <div class="panel-hint" id="splitBarHint" aria-live="polite"></div>
+    <div class="button-row">
+      <button type="button" class="small-btn" id="splitCancel">Annuleren</button>
+    </div>
+  </div>
   <div id="countsPanel">
     <h3>Tellingen</h3>
     <p class="panel-hint">Standaard staan er geen tellingen op de kaart. Tik een telling aan om ze te tonen, en nog eens om ze te verbergen.</p>
@@ -155,6 +162,11 @@
       <input id="traqueInput" class="traque-input" type="text" maxlength="4" placeholder="geen" autocomplete="off" autocapitalize="characters" spellcheck="false">
       <span class="traque-help edit-only">De dag en een letter, bv. 1A, 1B voor dag 1 en 2A voor dag 2. Velden met dezelfde code vormen één traque.</span>
     </div>
+    <div class="split-row">
+      <span class="split-info" id="splitInfo" hidden></span>
+      <button type="button" class="small-btn edit-only" id="splitBtn">Veld splitsen</button>
+      <button type="button" class="small-btn edit-only" id="splitClearBtn" hidden>Splitsing wissen</button>
+    </div>
     <div class="notes-label">Beschrijving</div>
     <textarea class="notes-field" id="fieldNotes" placeholder="bv. eigenaar, bijzonderheden..."></textarea>
     <div class="sheet-note" id="sheetNote"></div>
@@ -190,9 +202,9 @@
 <div id="authScreen">
   <form class="auth-card" id="authForm" hidden novalidate>
     <div class="auth-title">Aanmelden</div>
-    <p class="auth-intro">Met het account dat je van de beheerder kreeg. Je blijft aangemeld op dit toestel.</p>
-    <label class="auth-label">E-mail
-      <input id="authEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false">
+    <p class="auth-intro">Met de naam of het e-mailadres dat je van de beheerder kreeg. Je blijft aangemeld op dit toestel.</p>
+    <label class="auth-label">Naam of e-mail
+      <input id="authEmail" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
     </label>
     <label class="auth-label">Wachtwoord
       <input id="authPassword" type="password" autocomplete="current-password">
@@ -217,10 +229,10 @@
     </div>
     <div class="print-tools-row print-options">
       <label class="print-option">Titel <input class="text-input" id="printTitle" type="text" maxlength="60" placeholder="Jachtdag" autocomplete="off"></label>
-      <label class="print-option">Datum <input class="text-input" id="printDate" type="date"></label>
-      <label class="print-option">Telling <select class="text-input" id="printCountSel"></select></label>
+      <label class="print-option print-option-traques">Datum <input class="text-input" id="printDate" type="date"></label>
+      <label class="print-option print-option-traques">Telling <select class="text-input" id="printCountSel"></select></label>
     </div>
-    <p class="panel-hint">Voor een pdf kies je in het afdrukvenster "Opslaan als PDF". Eerst een overzicht van alle traques, daarna één pagina per traque.</p>
+    <p class="panel-hint print-option-traques">Voor een pdf kies je in het afdrukvenster "Opslaan als PDF". Eerst een overzicht van alle traques, daarna één pagina per traque.</p>
   </div>
   <div id="printPages"></div>
 </div>

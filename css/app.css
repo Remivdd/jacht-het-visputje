@@ -183,6 +183,22 @@ main{
   stroke-width:1;
 }
 .traque-ring{pointer-events:none}
+/* split fields (TRQ-06): a soft outline per part and the line that splits the field */
+.piece-outline{fill:none;stroke:none;pointer-events:none}
+.piece-outline.in-traque{stroke:var(--traque);stroke-opacity:.45;stroke-width:1;vector-effect:non-scaling-stroke}
+.cut-line-halo{stroke:#1c1f17;stroke-opacity:.55;stroke-width:5;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.cut-line{stroke:#fff;stroke-width:2.5;stroke-dasharray:8 5;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.piece-selected{fill:rgba(181,98,42,.22);stroke:var(--accent-2);stroke-width:2.6;vector-effect:non-scaling-stroke;pointer-events:none}
+.cut-handle{fill:#fff;stroke:var(--accent-2);stroke-width:3;vector-effect:non-scaling-stroke;cursor:grab}
+.cut-start{fill:var(--accent-2);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
+.split-fields.cut-moving .cut-line,
+.split-fields.cut-moving .cut-line-halo{display:none}
+.cut-line.cut-invalid{stroke:#f87171}
+body.splitting .fab-col,
+body.splitting .map-buttons,
+body.splitting #countsPanel,
+body.splitting #infoPanel,
+body.splitting #accountPanel{display:none}
 .traque-ring-line{opacity:.8}
 .traque-circle{
   stroke:#fff;
@@ -206,6 +222,21 @@ main{
   stroke:var(--accent-2);
   stroke-width:2.6;
 }
+/* the whole counted area of the count on the map (CNT-10) */
+.count-area-shade{fill:#fff;fill-opacity:.07;stroke:none;pointer-events:none}
+.count-area-halo{
+  fill:none;stroke:#1c1f17;stroke-opacity:.65;stroke-width:6;stroke-linejoin:round;
+  vector-effect:non-scaling-stroke;pointer-events:none;
+}
+.count-area-line{
+  fill:none;stroke:#fff;stroke-width:3;stroke-dasharray:10 7;stroke-linejoin:round;
+  vector-effect:non-scaling-stroke;pointer-events:none;
+}
+.count-area-label{pointer-events:none}
+.count-area-name{
+  fill:#fff;font-family:var(--font-mono);font-weight:700;text-anchor:middle;dominant-baseline:central;
+  paint-order:stroke;stroke:#1c1f17;stroke-width:4;stroke-linejoin:round;
+}
 .badge-circle{
   stroke:#fff;
   stroke-width:2.5;
@@ -228,7 +259,6 @@ main{
   pointer-events:none;
   paint-order:stroke;
   stroke:#f0eee1;
-  stroke-width:3;
   stroke-linejoin:round;
 }
 .badge-text{
@@ -449,6 +479,9 @@ main{
 }
 .traque-input:disabled{background:transparent;border-color:transparent;color:var(--ink);opacity:1}
 .traque-help{font-size:11px;color:var(--ink-dim);flex:1 1 160px}
+.split-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:8px}
+.split-info{font-size:12px;color:var(--ink-dim);flex:1 1 180px}
+.split-info[hidden]{display:none}
 .notes-label{font-size:11px;font-weight:600;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.03em;margin:10px 0 4px}
 .sheet-actions{display:flex;gap:8px;margin-top:12px}
 .action-btn{
@@ -672,6 +705,7 @@ body:not(.is-admin) .admin-only{display:none}
   stroke-opacity:1;
   stroke-width:2.6;
 }
+.piece-pick{fill:rgba(255,255,255,.32);stroke:#fff;stroke-width:2.6;vector-effect:non-scaling-stroke;pointer-events:none}
 body.print-select .fab-col,
 body.print-select .map-buttons,
 body.print-select #countsPanel,
@@ -780,6 +814,23 @@ body.print-select #accountPanel{display:none}
 .print-fields td.print-label{font-family:var(--font-mono);font-weight:700;white-space:nowrap;width:12mm}
 .print-fields td.print-notes{white-space:pre-wrap;overflow-wrap:anywhere}
 .print-fields .print-num{text-align:right;width:11mm;font-family:var(--font-mono)}
+.print-fields tfoot td{font-weight:700;border-top:.35mm solid #1c1f17;border-bottom:none}
+
+/* one count on one sheet (CNT-11): the map left, totals and fields right */
+.print-count-body{flex:1 1 0;min-height:0;display:flex;gap:5mm;margin-top:2mm}
+.print-count-body .print-mapbox{flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
+.print-count-side{flex:0 0 70mm;display:flex;flex-direction:column;min-height:0}
+.print-count-totals{display:flex;flex-direction:column;gap:1.6mm;padding-bottom:2.5mm;margin-bottom:2mm;border-bottom:.3mm solid #b9b6a3}
+.print-count-total{display:flex;align-items:center;gap:2mm}
+.print-count-total .print-icon{width:6.5mm;height:6.5mm}
+.print-count-number{font-family:var(--font-mono);font-size:16pt;font-weight:700;min-width:12mm;text-align:right}
+.print-count-species{font-size:10pt;color:#555a4b}
+.print-count-list{flex:1 1 0;min-height:0;overflow:hidden}
+.print-count-columns{display:flex;gap:6mm;align-items:flex-start}
+.print-count-columns .print-fields{flex:1 1 0}
+.print-legend-line{display:inline-block;width:8mm;border-top:.7mm dashed #1c1f17}
+.print-legend-field{display:inline-block;width:4mm;height:3mm;border:.5mm solid #e2955f}
+#printView.count-mode .print-option-traques{display:none}
 
 @media (max-width:480px){
   .pill-btn{padding:8px 12px;font-size:13px}

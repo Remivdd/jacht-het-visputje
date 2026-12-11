@@ -9,7 +9,7 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 - **MAP-01** De kaart toont de drie jachtgebieden op luchtfoto: 10200072 In Flanders Fields Geluwe, 10200073 In Flanders Fields Wervik en 11600025 De Harelbeek- en Heulebeekvallei. Buiten de jacht is de kaart grijs.
 - **MAP-02** Verschuiven met een vinger of de muis, zoomen met twee vingers, het muiswiel of de knoppen +, − en "volledig beeld".
 - **MAP-03** Knoppen bovenaan springen naar elk jachtgebied.
-- **MAP-04** Straatnamen zijn zichtbaar vanaf een bepaald zoomniveau.
+- **MAP-04** Straatnamen zijn zichtbaar vanaf een bepaald zoomniveau. *Gewijzigd (10/12/2026, op vraag van Remi): de straatnamen zijn groter en blijven op elk zoomniveau even groot op het scherm; ze verschijnen al bij verder uitzoomen. Ook op de afdruk zijn ze groter.*
 - **MAP-05** Een legende legt kleuren en symbolen uit.
 - **MAP-06** De kaart blijft staan waar de gebruiker ze zette, ook als het scherm van grootte verandert (toetsenbord opent, toestel draait). *Gedaan in mijlpaal 2.*
 
@@ -30,6 +30,8 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 - **CNT-07** Een apart overzicht toont alle tellingen: de open eerst, dan per datum, met de totalen per soort, die meelopen terwijl er geteld wordt. Een telling aantikken toont ze op de kaart; nog eens tikken verbergt ze. **(nieuw)** *Gedaan in mijlpaal 7 en 8.*
 - **CNT-08** Bij het afsluiten toont de app het eindtotaal van die dag per soort, met de regio waar geteld werd: de jachtgebieden en het aantal velden. **(nieuw)** *Gedaan in mijlpaal 8.*
 - **CNT-09** De tellingen van voor CNT-05 (zonder datum) blijven bewaard en zichtbaar als "oude telling zonder datum". Omzetten gebeurt alleen na een back-up en met akkoord (DAT-03). **(nieuw)** *Gedaan in mijlpaal 8: de oude getallen staan als "Oude telling" onderaan het overzicht. Er is niets omgezet.*
+- **CNT-10** Staat een telling op de kaart, dan loopt er een lijn rond het hele getelde gebied: de getelde velden en wat ertussen ligt, ook velden waar niets geteld is. Erboven staan de naam en de datum van de telling en de totalen per soort; op de getelde velden staan de aantallen. Liggen de getelde velden ver uit elkaar (meer dan ongeveer 300 m), dan krijgt elk stuk een eigen lijn. Een telling aantikken in het overzicht schuift de kaart naar dat gebied. **(nieuw, 10/12/2026, op vraag van Remi)**
+- **CNT-11** Elke telling kan worden afgedrukt, door iedereen: op één liggend A4-blad de kaart van het getelde gebied met de aantallen, en ernaast de totalen en per veld de aantallen, met het nummer van het veld op de kaart. Passen niet alle velden, dan loopt de lijst door op een tweede blad. **(nieuw, 10/12/2026, op vraag van Remi)**
 
 ## Traques (TRQ)
 
@@ -38,6 +40,7 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 - **TRQ-03** Tekenen vanuit het veldpaneel van een veld met een traque kiest meteen de kleur van die traque, zodat de pijlen bij de traque passen. **(nieuw)**
 - **TRQ-04** Iedereen ziet de traques. Nummers geven of weghalen vraagt bewerkrecht. **(nieuw)**
 - **TRQ-05** In de legende staan de traques per dag. Een dag uitvinken verbergt zijn traques op de kaart, met de pijlen en bolletjes die erbij horen. Dat geldt alleen op het eigen toestel en verandert geen gegevens. Een pijl of bolletje hoort bij de dichtstbijzijnde traque in dezelfde kleur, op hoogstens ongeveer 150 m; andere tekeningen blijven altijd zichtbaar. **(nieuw, 09/12/2026, op vraag van Remi)**
+- **TRQ-06** Een bewerker kan een veld met een lijn in twee delen splitsen, zodat een traque maar een deel van een veld gebruikt. Hij tikt twee punten; de lijn loopt erdoor over het hele veld. Elk deel krijgt een eigen traque (bv. 1A en 1B), of geen. De lijn kan achteraf worden versleept aan haar twee uiteinden, en de splitsing kan worden gewist; het veld houdt dan de traque van deel 1. Langs de andere kanten volgt de traque de perceelsgrenzen. Een lijn die een deel van minder dan 2 % van het veld overlaat, telt niet. Tellingen en de beschrijving blijven bij het hele veld. **(nieuw, 10/12/2026, op vraag van Remi)**
 
 ## Afdrukken (PRT)
 
@@ -79,6 +82,7 @@ Gebruikers: jagers van Het Visputje (Wervik), op gsm of tablet in het veld, soms
 - **AUTH-03** Wie mag kijken: iedereen met de link, of alleen aangemelde jagers? *Gebouwd volgens het voorstel in mijlpaal 3: alleen aangemelde jagers. Nog te bevestigen door Remi.*
 - **AUTH-04** Aanmelden met een eigen account per jager (e-mail en wachtwoord), aangemaakt door de beheerder. Zie ADR 0002. *Gebouwd in mijlpaal 3, nog te bevestigen.*
 - **AUTH-05** Rollen: *lid* (kijken en notities), *bewerker* (ook tellen, pinnen, tekenen), *beheerder* (ook leden beheren, exporteren, prullenbak legen). *Gebouwd in mijlpaal 3, nog te bevestigen. Leden beheren gebeurt voorlopig in de Firebase-console.*
+- **AUTH-06** Aanmelden kan ook met een naam in plaats van een e-mailadres, voor een gedeeld account (bv. `jacht_visput`). De app maakt er `naam@jacht-visputje.firebaseapp.com` van; dat adres kan niemand anders bezitten en er komt geen post op aan. Een naam bestaat uit 2 tot 40 kleine letters, cijfers, punten, streepjes of liggende streepjes, en hoofdletters worden kleine letters. "Wachtwoord vergeten?" werkt niet voor zo'n account: de beheerder past het wachtwoord aan in de Firebase-console. **(nieuw, 10/12/2026, op vraag van Remi)**
 
 ## Gegevens (DAT)
 

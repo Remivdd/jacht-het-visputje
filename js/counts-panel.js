@@ -15,10 +15,13 @@ import { mayEdit, requireEdit } from './permissions.js';
 import { reportFailure } from './feedback.js';
 import { toast } from './toast.js';
 import { startCount, closeCount, reopenCount } from './store.js';
+import { flyToFields } from './map-view.js';
+import { hasCounts } from './geometry.js';
 
 const SPECIES_ICONS = { hazen: 'ico-haas', patrijzen: 'ico-patrijs', fazanten: 'ico-fasant' };
 
 let onChange = () => {};
+let onPrint = () => {};
 // The count whose total is on screen in the closing dialog, and whether it is closed yet.
 let summary = null;
 
@@ -108,8 +111,13 @@ function countRow(c) {
   main.onclick = () => select(c.id);
   row.appendChild(main);
 
-  if (c.legacy) return row;
   const actions = el('div', 'count-actions');
+  // Anyone may print a count: one sheet with the counted area and the totals (CNT-11).
+  actions.appendChild(button('small-btn count-print', TEXT.countPrint, () => { closePanel(); onPrint(c.id); }));
+  if (c.legacy) {
+    row.appendChild(actions);
+    return row;
+  }
   if (isOpen(c)) {
     if (here && here.id === c.id) actions.appendChild(el('span', 'count-here', TEXT.countingHere));
     else if (mayEdit()) actions.appendChild(button('small-btn primary count-resume edit-only', TEXT.countResume, () => resume(c.id)));
@@ -158,6 +166,11 @@ function select(id) {
   closePanel();
   renderCountsList();
   onChange();
+  // Show the whole counted area (CNT-10).
+  const c = state.shownCount ? findCount(id) : null;
+  if (!c) return;
+  const counted = WORLD.fields.filter((f) => (c.legacy ? hasCounts(c.entries[f.id]) : c.entries[f.id]));
+  if (counted.length) flyToFields(counted);
 }
 
 // ---------- starting, resuming, closing ----------
@@ -267,9 +280,13 @@ function confirmSummary() {
   show(id);
 }
 
-/** `changed()` runs when another count (or none) is shown, to redraw the map. */
-export function initCountsPanel({ changed }) {
+/**
+ * `changed()` runs when another count (or none) is shown, to redraw the map; `print(id)`
+ * opens the pages of a count.
+ */
+export function initCountsPanel({ changed, print }) {
   onChange = changed;
+  onPrint = print;
   $('#countsToggle').onclick = () => {
     const open = $('#countsPanel').classList.toggle('show');
     if (open) {

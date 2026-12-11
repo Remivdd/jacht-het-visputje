@@ -75,12 +75,40 @@ test('TRQ_02_traques_GroupFieldsAndLabelTheLargestOnce', () => {
   ];
   const data = { v1: { traque: '2A' }, v2: { traque: '2A' }, v3: { traque: '1B', hazen: 4 }, v4: { traque: null }, v5: { traque: 1 } };
   const groups = traqueGroups(fields, data);
-  assert.deepEqual(groups, [
-    { code: '1', day: 1, letter: '', color: RED, fieldIds: ['v5'], label: { id: 'v5', x: 3, y: 3 } },
-    { code: '1B', day: 1, letter: 'B', color: BLUE, fieldIds: ['v3'], label: { id: 'v3', x: 2, y: 2 } },
-    { code: '2A', day: 2, letter: 'A', color: RED, fieldIds: ['v1', 'v2'], label: { id: 'v2', x: 15, y: 15 } },
+  assert.deepEqual(groups.map(({ pieces, ...g }) => g), [
+    { code: '1', day: 1, letter: '', color: RED, fieldIds: ['v5'], pieceIds: ['v5'], label: { id: 'v5', fieldId: 'v5', x: 3, y: 3 } },
+    { code: '1B', day: 1, letter: 'B', color: BLUE, fieldIds: ['v3'], pieceIds: ['v3'], label: { id: 'v3', fieldId: 'v3', x: 2, y: 2 } },
+    { code: '2A', day: 2, letter: 'A', color: RED, fieldIds: ['v1', 'v2'], pieceIds: ['v1', 'v2'], label: { id: 'v2', fieldId: 'v2', x: 15, y: 15 } },
   ]);
+  // The pieces carry the shape of the field, for the line around the traque.
+  assert.deepEqual(groups[2].pieces.map((p) => p.pts), [fields[0].pts, fields[1].pts]);
   assert.deepEqual(traqueGroups(fields, {}), []);
+});
+
+test('TRQ_06_traques_ThePartsOfASplitFieldGoToTheirOwnTraque', () => {
+  const fields = [
+    { id: 'v1', pts: '0,0 100,0 100,40 0,40', cx: 50, cy: 20 },
+    { id: 'v2', pts: '100,0 130,0 130,40 100,40', cx: 115, cy: 20 },
+  ];
+  // v1 is split by a vertical line at x = 70: part 1 west, part 2 east, next to v2.
+  const data = {
+    v1: { traque: '1A', traque2: '1B', cut: [{ x: 70, y: -10 }, { x: 70, y: 50 }] },
+    v2: { traque: '1B' },
+  };
+  const groups = traqueGroups(fields, data);
+  assert.deepEqual(groups.map((g) => [g.code, g.fieldIds, g.pieceIds]), [
+    ['1A', ['v1'], ['v1#1']],
+    ['1B', ['v1', 'v2'], ['v1#2', 'v2']],
+  ]);
+  // The code of 1B stands on its largest piece, part 2 of v1 (30 by 40), not on v2.
+  assert.deepEqual(groups[1].label, { id: 'v1#2', fieldId: 'v1', x: 85, y: 20 });
+  // Both parts in the same traque: one traque, still in two pieces.
+  const same = traqueGroups(fields, { v1: { ...data.v1, traque2: '1A' } });
+  assert.deepEqual(same.map((g) => [g.code, g.pieceIds]), [['1A', ['v1#1', 'v1#2']]]);
+  // A part without a traque is left out; a line that misses the field leaves it whole.
+  assert.deepEqual(traqueGroups(fields, { v1: { ...data.v1, traque2: null } }).map((g) => g.pieceIds), [['v1#1']]);
+  const missed = { v1: { traque: '1A', traque2: '1B', cut: [{ x: 500, y: 0 }, { x: 500, y: 10 }] } };
+  assert.deepEqual(traqueGroups(fields, missed).map((g) => [g.code, g.pieceIds]), [['1A', ['v1']]]);
 });
 
 test('TRQ_05_traques_GroupedPerDayForTheLegend', () => {
@@ -119,9 +147,9 @@ test('TRQ_05_traques_ArrowsAndDotsBelongToTheNearestTraqueInTheirColour', () => 
     // Without a colour it is red.
     { id: 'd6', type: 'dot', points: [{ x: 50, y: -100 }] },
   ];
-  const result = drawingTraques(drawings, groups, fields);
+  const result = drawingTraques(drawings, groups);
   assert.deepEqual(Object.fromEntries(result), { d1: '1A', d2: '2A', d4: '1B', d6: '1A' });
-  assert.equal(drawingTraques(drawings, [], fields).size, 0);
+  assert.equal(drawingTraques(drawings, []).size, 0);
 });
 
 test('TRQ_02_traques_TheLineLiesAFewMetresOutsideTheFields', () => {

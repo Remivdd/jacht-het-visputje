@@ -90,9 +90,29 @@ export function saveFieldNotes(fieldId, notes) {
   return track(setDoc(doc(db, 'fields', fieldId), { notes, ...stamp() }, { merge: true }));
 }
 
-/** Traque code as "1A", a day alone as a number from 1 to 99, or null to take the field out of its traque (TRQ-01). */
-export function saveFieldTraque(fieldId, traque) {
-  return track(setDoc(doc(db, 'fields', fieldId), { traque, ...stamp() }, { merge: true }));
+/**
+ * Traque code as "1A", a day alone as a number from 1 to 99, or null to take the field
+ * out of its traque (TRQ-01). For part 2 of a split field it is stored as `traque2`.
+ */
+export function saveFieldTraque(fieldId, traque, part = 0) {
+  const key = part === 2 ? 'traque2' : 'traque';
+  return track(setDoc(doc(db, 'fields', fieldId), { [key]: traque, ...stamp() }, { merge: true }));
+}
+
+/**
+ * Splits a field with the line through two points (TRQ-06), or moves that line. `traque2`
+ * is the traque of part 2; leave it out to keep the one it has.
+ */
+export function saveFieldCut(fieldId, cut, traque2) {
+  const round = (p) => ({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 });
+  const data = { cut: cut.map(round), ...stamp() };
+  if (traque2 !== undefined) data.traque2 = traque2;
+  return track(setDoc(doc(db, 'fields', fieldId), data, { merge: true }));
+}
+
+/** Makes a split field whole again; it keeps the traque of part 1. */
+export function clearFieldCut(fieldId) {
+  return track(setDoc(doc(db, 'fields', fieldId), { cut: null, traque2: null, ...stamp() }, { merge: true }));
 }
 
 /**

@@ -24,7 +24,8 @@ import { initSyncChip, updateSyncStatus } from './sync-chip.js';
 import { initCountsPanel, renderCountsList } from './counts-panel.js';
 import { groupEntries } from './counts.js';
 import { loadActiveCount, dropClosedActiveCount } from './active-count.js';
-import { initPrint, refreshPrintBar } from './print.js';
+import { initPrint, refreshPrintBar, printCount } from './print.js';
+import { initFieldSplit, cancelSplit, dragCutHandle, renderCutLayer } from './field-split.js';
 import { loadHiddenDays, renderDayToggles } from './traque-days.js';
 
 let syncing = false;
@@ -32,8 +33,10 @@ let syncing = false;
 /** Leaves drawing or placing a pin, for example when edit rights are taken away. */
 function leaveEditing() {
   cancelArrowPoint();
+  cancelSplit();
   // Choosing what to print needs no edit rights: that goes on.
   if (state.mode !== 'print-select') setMode('view');
+  renderCutLayer();
   closeDrawToolbar();
   hidePopover();
 }
@@ -122,7 +125,8 @@ async function boot() {
     return;
   }
 
-  initMapView({ onTap: handleTap });
+  initMapView({ onTap: handleTap, onDragStart: dragCutHandle });
+  initFieldSplit();
   initPopover();
   initSheet();
   initPins();
@@ -139,6 +143,7 @@ async function boot() {
       refreshFieldOutlines();
       renderBadges();
     },
+    print: printCount,
   });
   DRAW_COLORS.forEach((color, i) => {
     const dot = document.createElement('span');

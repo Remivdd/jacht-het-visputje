@@ -16,16 +16,38 @@ import { mayEdit, requireEdit } from './permissions.js';
 import { openDrawToolbar } from './drawings.js';
 import { reportFailure } from './feedback.js';
 import { changeCountEntry, saveFieldNotes, saveFieldTraque } from './store.js';
+import { isSplit } from './field-parts.js';
+import { startSplit, clearSplit, renderCutLayer } from './field-split.js';
 
-export function onFieldTap(id) {
+/**
+ * Opens the panel of a field. `part` is the part of a split field that was tapped
+ * (TRQ-06): 1 or 2, or 0 for a field that is not split.
+ */
+export function onFieldTap(id, part = 0) {
   if (state.mode !== 'view') return;
   state.selectedFieldId = id;
-  document.querySelectorAll('.field-shape').forEach((p) => p.classList.toggle('selected', p.dataset.id === id));
+  state.selectedPart = part;
+  // A split field shows the tapped part, not the whole field.
+  document.querySelectorAll('.field-shape').forEach((p) => p.classList.toggle('selected', p.dataset.id === id && !part));
   openSheet(id);
 }
 
+const fieldById = (id) => WORLD.fields.find((x) => x.id === id);
+
+/** The part of the open field the panel is about: 0 for a whole field, else 1 or 2. */
+function openPart(id) {
+  if (!isSplit(fieldById(id), state.fieldsData[id])) return 0;
+  return state.selectedPart === 2 ? 2 : 1;
+}
+
+/** What is stored as the traque of a part: `traque`, or `traque2` for part 2. */
+function storedTraque(id, part) {
+  const d = state.fieldsData[id] || {};
+  return part === 2 ? d.traque2 : d.traque;
+}
+
 function openSheet(id) {
-  const f = WORLD.fields.find((x) => x.id === id);
+  const f = fieldById(id);
   $('#sheetTitle').textContent = TEXT.field;
   $('#sheetSub').textContent = (f.gewas || TEXT.unknownCrop) + '  ·  ' + (TERRITORY_NAMES[f.territory] || '') + '  ·  ' + id;
   $('#sheetNote').textContent = TEXT.cropNote;
@@ -80,13 +102,34 @@ export function fillSheetFromData(id) {
   // Someone typing keeps what they typed; a change from elsewhere shows up afterwards (L7).
   const notes = $('#fieldNotes');
   if (document.activeElement !== notes) notes.value = d.notes || '';
-  const traque = traqueOf(d);
+  const part = openPart(id);
+  const wasSplit = state.selectedPart !== 0;
+  state.selectedPart = part;
+  const traque = traqueOf({ traque: storedTraque(id, part) });
+  const text = traque === null ? '' : String(traque);
   const input = $('#traqueInput');
-  if (document.activeElement !== input) input.value = traque === null ? '' : String(traque);
-  input.dataset.saved = traque === null ? '' : String(traque);
+  // The box is saved for the field and part it shows, also when another one opens.
+  if (document.activeElement !== input) {
+    input.value = text;
+    input.dataset.field = id;
+    input.dataset.part = String(part);
+    input.dataset.saved = text;
+  } else if (input.dataset.field === id && Number(input.dataset.part) === part) {
+    input.dataset.saved = text;
+  }
   input.disabled = !mayEdit();
   $('#traqueDot').hidden = traque === null;
   if (traque !== null) $('#traqueDot').style.background = traqueColor(traque);
+  // Splitting (TRQ-06).
+  $('#splitInfo').hidden = !part;
+  $('#splitInfo').textContent = part ? (mayEdit() ? TEXT.splitPart(part) : TEXT.splitPartLid(part)) : '';
+  $('#splitBtn').hidden = Boolean(part);
+  $('#splitClearBtn').hidden = !part;
+  // The field was split or made whole by someone else: the outline follows.
+  if (wasSplit !== (part !== 0)) {
+    document.querySelectorAll('.field-shape').forEach((p) => p.classList.toggle('selected', p.dataset.id === id && !part));
+  }
+  renderCutLayer();
 }
 
 function saveNotes() {
@@ -99,9 +142,10 @@ function saveNotes() {
 
 /** Saves the traque code when it changed and is valid (TRQ-01). */
 function saveTraque() {
-  const id = state.selectedFieldId;
-  if (!id || !mayEdit()) return;
   const input = $('#traqueInput');
+  const id = input.dataset.field;
+  const part = Number(input.dataset.part) || 0;
+  if (!id || !state.selectedFieldId || !mayEdit()) return;
   const wanted = parseTraqueInput(input.value);
   if (wanted === undefined) {
     toast(TEXT.traqueInvalid, 3500);
@@ -113,7 +157,7 @@ function saveTraque() {
   input.value = text;
   if (text === input.dataset.saved) return;
   input.dataset.saved = text;
-  reportFailure(saveFieldTraque(id, wanted), () => {
+  reportFailure(saveFieldTraque(id, wanted, part), () => {
     if (state.selectedFieldId === id) fillSheetFromData(id);
   });
   toast(TEXT.traqueSaved(wanted));
@@ -143,7 +187,9 @@ export function closeSheet() {
   saveTraque();
   $('#sheet').classList.remove('show');
   state.selectedFieldId = null;
+  state.selectedPart = 0;
   document.querySelectorAll('.field-shape.selected').forEach((p) => p.classList.remove('selected'));
+  renderCutLayer();
 }
 
 /** Fills the species icons in the counter rows with their colours. */
@@ -177,10 +223,25 @@ export function initSheet() {
   $('#traqueInput').addEventListener('change', saveTraque);
   $('#traqueInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
   $('#sheetDrawBtn').onclick = () => requireEdit(() => {
-    // Arrows drawn from a field in a traque get the colour of that traque (TRQ-03).
-    const color = traqueColor(traqueOf(state.fieldsData[state.selectedFieldId]));
+    // Arrows drawn from a field in a traque get the colour of that traque (TRQ-03); for a
+    // split field, the traque of the open part.
+    const id = state.selectedFieldId;
+    const color = traqueColor(traqueOf({ traque: storedTraque(id, openPart(id)) }));
     closeSheet();
     openDrawToolbar(color);
+  });
+  $('#splitBtn').onclick = () => requireEdit(() => {
+    const id = state.selectedFieldId;
+    if (!id) return;
+    closeSheet();
+    startSplit(id, (part) => onFieldTap(id, part));
+  });
+  $('#splitClearBtn').onclick = () => requireEdit(() => {
+    const id = state.selectedFieldId;
+    if (!id) return;
+    clearSplit(id);
+    state.selectedPart = 0;
+    fillSheetFromData(id);
   });
 
   document.querySelectorAll('.stepper button').forEach((btn) => {

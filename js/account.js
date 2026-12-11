@@ -9,6 +9,7 @@ import {
 import { watchMember, clearLocalCopy } from './store.js';
 import { setActiveCount } from './active-count.js';
 import { initBackup, resetBackup } from './backup.js';
+import { isUserName, signInAddress, shownLogin } from './login-name.js';
 
 const input = { authReady: false, user: null, member: undefined, memberError: null };
 let stopMember = null;
@@ -28,9 +29,9 @@ function render() {
   state.role = input.member.role;
   document.body.classList.toggle('can-edit', canEdit(state.role));
   document.body.classList.toggle('is-admin', state.role === 'beheerder');
-  $('#accountName').textContent = input.member.name || input.user.email || '';
+  $('#accountName').textContent = input.member.name || shownLogin(input.user.email);
   $('#accountRole').textContent = TEXT.roleLabel[state.role];
-  $('#accountEmail').textContent = input.user.email || '';
+  $('#accountEmail').textContent = shownLogin(input.user.email);
   onReady(state.role);
 }
 
@@ -59,7 +60,7 @@ async function leave() {
 
 async function submitSignIn(e) {
   e.preventDefault();
-  const email = $('#authEmail').value.trim();
+  const email = signInAddress($('#authEmail').value);
   const password = $('#authPassword').value;
   $('#authError').textContent = '';
   $('#authInfo').textContent = '';
@@ -84,6 +85,11 @@ async function requestReset() {
   $('#authInfo').textContent = '';
   if (!email) {
     $('#authError').textContent = TEXT.resetNeedsEmail;
+    return;
+  }
+  // A name account has no mailbox: the beheerder sets its password in the console.
+  if (isUserName(email)) {
+    $('#authInfo').textContent = TEXT.resetForName;
     return;
   }
   try {
