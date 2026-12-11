@@ -712,7 +712,24 @@ async function main() {
     await page.click('#legendDays .day-toggle[data-day="2"] input');
     await page.waitForTimeout(300);
     check(Object.values(await shownOnMap()).every(Boolean), 'day 2 shown again');
+    check(!(await page.isVisible('#dayBar')), 'the day bar on the map steps aside while the legend is open');
     await page.click('#infoToggle');
+
+    // TRQ-05: the same with one tap, from the bar on the map.
+    check(await page.isVisible('#dayBar'), 'a bar with the days on the map');
+    const barDays = await page.$$eval('#dayBarChips .day-chip', (all) => all.map((b) => b.dataset.day + ':' + b.getAttribute('aria-pressed')));
+    check(barDays.join() === '1:true,2:true', 'one button per day, all shown: ' + barDays);
+    await page.click('#dayBarChips .day-chip[data-day="2"]');
+    await page.waitForTimeout(300);
+    const hiddenByBar = await shownOnMap();
+    check(!hiddenByBar.ring2B && !hiddenByBar.blueArrow && hiddenByBar.ring1, 'the button hides day 2 and keeps day 1: ' + JSON.stringify(hiddenByBar));
+    check(await page.getAttribute('#dayBarChips .day-chip[data-day="2"]', 'aria-pressed') === 'false', 'the button shows day 2 is hidden');
+    check(await page.evaluate(() => localStorage.getItem('visputje.hiddenDays')) === '[2]', 'the bar keeps the choice on this device too');
+    check(!(await page.isChecked('#legendDays .day-toggle[data-day="2"] input')), 'the legend follows the bar');
+    await shot('traques-per-dag');
+    await page.click('#dayBarChips .day-chip[data-day="2"]');
+    await page.waitForTimeout(300);
+    check(Object.values(await shownOnMap()).every(Boolean), 'a second tap shows day 2 again');
 
     // L8: distances with a decimal comma.
     await page.click('#fabLoc');

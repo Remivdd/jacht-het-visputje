@@ -294,6 +294,13 @@ Op vraag van Remi: in de oude telling zonder datum staan bij hazen de traquenumm
 - Alles gaat in één schrijfbewerking (alles of niets), binnen de bestaande databaseregels: er hoeven geen nieuwe regels geplakt te worden.
 - Getest: 3 nieuwe unit tests (80 in totaal); de browsertest tegen de nep-database (38 stappen) en tegen de emulators met de echte regels (39 stappen), met het voorbeeld, het omzetten, de nieuwe telling in het overzicht en de inhoud van de database achteraf.
 
+## Na mijlpaal 11: traques per dag met één tik (11/12/2026)
+
+Op vraag van Remi: een dag tonen of verbergen moest niet meer onderaan in de legende gezocht worden. Onderaan de kaart staat nu de rij "Traques" met een knop per dag (TRQ-05), boven Legende, Tellingen en Afdrukken. De legende blijft werken en volgt de knoppen.
+
+- Alleen `js/traque-days.js`, `index.html`, `css/app.css` en twee teksten veranderden. Geen nieuwe databaseregels: wat verborgen is, onthoudt alleen het toestel.
+- Getest: 80 unit tests; de browsertest tegen de nep-database (39 stappen, 0 problemen), met verbergen en weer tonen via de knoppen en de legende die meevolgt.
+
 ## Veiligheidscontrole na mijlpaal 8 (09/12/2026)
 
 Geen kwetsbaarheden. Nagekeken: wie een telling mag starten, afsluiten en opnieuw openen; tellen alleen in een bestaande, open telling en nooit in een andere telling of een ander veld dan het id zegt; niemand verwijdert; namen van tellingen komen overal als gewone tekst op het scherm; het nummer van de telling op de gsm kan geen andere plaats in de database aanwijzen.

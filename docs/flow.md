@@ -88,7 +88,7 @@ Afdrukken (CNT-11): "Afdrukken" bij een telling in het overzicht opent meteen he
 2. Met bewerkrecht: vul de dag en een letter in, bv. 1A, 1B of 2A, of maak het vak leeg. Het wordt meteen bewaard. Een kleine letter wordt een hoofdletter; een ongeldige code (0A, 1AB) geeft een melding en wordt niet bewaard.
 3. Op de kaart loopt één lijn in de kleur van de traque rond alle velden met die code, ongeveer 6 m buiten de perceelsgrenzen; de grenzen tussen die velden zijn dun en zacht. De code staat één keer in een ovaal. De letter bepaalt de kleur: A rood, B blauw, C groen, D geel.
 4. "Tekenen" vanuit dat veldpaneel kiest de kleur van de traque.
-5. In de legende staan de traques per dag, elk met een vinkje. Een dag uitvinken verbergt zijn traques, en de pijlen en bolletjes in hun kleur die erbij liggen. Het toestel onthoudt welke dagen verborgen zijn; de andere jagers zien niets veranderen.
+5. Onderaan de kaart, boven Legende, Tellingen en Afdrukken, staat de rij "Traques" met een knop per dag. Een groene knop is een getoonde dag; tik erop en hij wordt grijs en doorstreept, en de dag verdwijnt van de kaart. De rij verschijnt pas als er traques zijn, en gaat opzij zolang de legende of de tellingen open staan. In de legende staan dezelfde dagen, elk met een vinkje. Een dag verbergen verbergt zijn traques, en de pijlen en bolletjes in hun kleur die erbij liggen. Het toestel onthoudt welke dagen verborgen zijn; de andere jagers zien niets veranderen.
 
 Een veld splitsen (TRQ-06):
 

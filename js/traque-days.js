@@ -1,4 +1,5 @@
-// Showing or hiding the traques of a day on the map (TRQ-05), from the legend. Which days
+// Showing or hiding the traques of a day on the map (TRQ-05), from the bar on the map or the
+// legend. Which days
 // are hidden is kept on this device only: one hunter hiding day 2 changes nothing for others.
 import { $ } from './dom.js';
 import { WORLD } from './world-data.js';
@@ -33,15 +34,64 @@ export function isDayShown(day) {
   return !state.hiddenDays.has(day);
 }
 
+let onChanged = () => {};
+
+/** Shows or hides one day, keeps the choice on this device and redraws. */
+function setDayShown(day, shown) {
+  if (shown) state.hiddenDays.delete(day); else state.hiddenDays.add(day);
+  save();
+  renderDayToggles(onChanged);
+  onChanged();
+}
+
 /**
- * One row per day in the legend: a box to show or hide the day, and its traques in their
- * colours. `changed()` runs after a box was ticked or unticked.
+ * The days with traques get a button each in the bar on the map, and a row each in the
+ * legend: tapping one shows or hides that day. `changed()` runs after a day was shown or
+ * hidden.
  */
 export function renderDayToggles(changed) {
+  onChanged = changed;
+  const days = traqueDays(traqueGroups(WORLD.fields, state.fieldsData));
+  renderDayBar(days);
+  renderLegendDays(days);
+}
+
+/** One button per day on the map, always in reach (TRQ-05). */
+function renderDayBar(days) {
+  const bar = $('#dayBar');
+  if (!bar) return;
+  bar.hidden = days.length === 0;
+  const chips = $('#dayBarChips');
+  chips.innerHTML = '';
+  for (const { day, traques } of days) {
+    const shown = isDayShown(day);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'day-chip';
+    btn.dataset.day = day;
+    btn.setAttribute('aria-pressed', String(shown));
+    btn.title = shown ? TEXT.dayHide(day) : TEXT.dayShow(day);
+    const name = document.createElement('span');
+    name.textContent = TEXT.dayName(day);
+    const dots = document.createElement('span');
+    dots.className = 'day-dots';
+    for (const t of traques.slice(0, 4)) {
+      const dot = document.createElement('span');
+      dot.className = 'day-dot';
+      dot.style.background = t.color;
+      dots.append(dot);
+    }
+    btn.append(name, dots);
+    btn.addEventListener('click', () => setDayShown(day, !isDayShown(day)));
+    chips.append(btn);
+  }
+}
+
+/** One row per day in the legend: a box to show or hide the day, and its traques. */
+function renderLegendDays(days) {
   const box = $('#legendDays');
   if (!box) return;
   box.innerHTML = '';
-  const days = traqueDays(traqueGroups(WORLD.fields, state.fieldsData));
   $('#legendDaysEmpty').hidden = days.length > 0;
   for (const { day, traques } of days) {
     const row = document.createElement('label');
@@ -50,11 +100,7 @@ export function renderDayToggles(changed) {
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.checked = isDayShown(day);
-    input.addEventListener('change', () => {
-      if (input.checked) state.hiddenDays.delete(day); else state.hiddenDays.add(day);
-      save();
-      changed();
-    });
+    input.addEventListener('change', () => setDayShown(day, input.checked));
     const name = document.createElement('span');
     name.className = 'day-name';
     name.textContent = TEXT.dayName(day);

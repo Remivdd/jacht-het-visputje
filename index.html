@@ -82,6 +82,10 @@
     <button type="button" class="pill-btn" id="countsToggle">Tellingen</button>
     <button type="button" class="pill-btn" id="printToggle">Afdrukken</button>
   </div>
+  <div class="day-bar" id="dayBar" hidden>
+    <span class="day-bar-label">Traques</span>
+    <div class="day-bar-chips" id="dayBarChips"></div>
+  </div>
   <div class="print-bar" id="printBar" hidden>
     <div class="print-bar-title">Afdrukken</div>
     <div class="panel-hint" id="printBarHint" aria-live="polite"></div>
@@ -162,7 +166,7 @@
     <div class="legend-row"><div class="legend-swatch" style="background:#ff6600;border-radius:50%"></div> Jouw locatie</div>
     <div class="legend-row" style="margin-top:8px;color:var(--ink-dim)">Tik een veld aan om het te bekijken, er een traque aan te geven, te tekenen of te tellen.</div>
     <h3 class="legend-days-title">Traques per dag</h3>
-    <div class="panel-hint">Vink een dag uit om zijn traques, pijlen en bolletjes te verbergen. Geldt alleen op dit toestel.</div>
+    <div class="panel-hint">Vink een dag uit om zijn traques, pijlen en bolletjes te verbergen. Dat kan ook met de knoppen onderaan de kaart. Geldt alleen op dit toestel.</div>
     <div class="panel-hint" id="legendDaysEmpty" hidden>Nog geen traques.</div>
     <div class="legend-days" id="legendDays"></div>
   </div>

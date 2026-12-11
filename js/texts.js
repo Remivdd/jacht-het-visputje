@@ -69,6 +69,8 @@ export const TEXT = {
   traqueInvalid: 'Typ de dag en een letter, bv. 1A of 2C, of maak het vak leeg.',
   traqueSaved: (code) => (code === null ? 'Veld zit in geen traque meer' : 'Veld zit in traque ' + code),
   dayName: (day) => 'Dag ' + day,
+  dayHide: (day) => 'Traques van dag ' + day + ' verbergen',
+  dayShow: (day) => 'Traques van dag ' + day + ' tonen',
 
   // Overview of the counts (CNT-05 to CNT-09).
   speciesName: { hazen: 'Hazen', patrijzen: 'Patrijzen', fazanten: 'Fazanten' },
