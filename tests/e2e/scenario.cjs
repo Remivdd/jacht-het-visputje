@@ -101,9 +101,10 @@ function todayIso() {
 function expectedDb() {
   const b = USERS.bewerker.uid;
   return {
-    // The old counts without a date stay as they were (CNT-09); a remote change set patrijzen to 0.
+    // The old counts without a date stayed (CNT-09) until the beheerder turned them into a count (CNT-13).
     fields: {
-      v11: { hazen: 2, patrijzen: 0, fazanten: 0, traque: '2B', notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.lid.uid },
+      // The old numbers moved to the count of September 2026 (CNT-13); the traque stays.
+      v11: { hazen: 0, patrijzen: 0, fazanten: 0, traque: '2B', notes: 'Testveld, maïs geoogst. Gezien door een lid.', updatedBy: USERS.beheerder.uid },
       v304: { traque: 1 },
     },
     pins: [{ type: 'gevaar', desc: 'Prikkeldraad <laag>', createdBy: b }],
@@ -114,8 +115,14 @@ function expectedDb() {
     ],
     water: { w1: { notes: 'Vijver aan de hoeve, 2 m diep', updatedBy: b } },
     // Started and counted by the bewerker, closed by the beheerder after opening it again.
-    counts: [{ name: 'Voorjaarstelling', date: todayIso(), status: 'closed', createdBy: b, closedBy: USERS.beheerder.uid }],
-    countEntries: [{ field: 'v11', hazen: 3, fazanten: 1, updatedBy: b }],
+    counts: [
+      { name: 'Voorjaarstelling', date: todayIso(), status: 'closed', createdBy: b, closedBy: USERS.beheerder.uid },
+      { name: 'Telling september 2026', date: '2026-09-01', status: 'closed', createdBy: USERS.beheerder.uid, closedBy: USERS.beheerder.uid },
+    ],
+    countEntries: [
+      { field: 'v11', hazen: 3, fazanten: 1, updatedBy: b },
+      { field: 'v11', hazen: 0, fazanten: 0, updatedBy: USERS.beheerder.uid },
+    ],
   };
 }
 
@@ -966,6 +973,29 @@ async function main() {
     await page.click('#countSummaryConfirm');
     await waitForText('#countSummaryTitle', /afgesloten/i);
     await page.click('#countSummaryConfirm');
+
+    // CNT-13: the beheerder turns the old count without a date into the count of September
+    // 2026, after the backup above: hazen were traque numbers, fazanten were hazen.
+    await page.click('#fabAccount');
+    check(await page.isVisible('#legacyFixBtn'), 'a beheerder can turn the old count into a count with a date');
+    await page.click('#legacyFixBtn');
+    await page.waitForSelector('#legacyFix:not([hidden])');
+    const fixRows = await page.$$eval('#legacyFixRows tr', (rows) => rows.map((r) => [...r.children].map((c) => c.textContent).join('|')));
+    check(fixRows.join() === 'v11|2 / 0 / 0|0 / 0 / 0|2B (blijft)', 'the preview shows every change before anything is written: ' + fixRows);
+    check(/Telling september 2026" van 01\/09\/2026/.test(await text('#legacyFixWhat')), 'the preview names the new count and its date');
+    check(/1 veld heeft al een andere traque en houdt die/.test(await text('#legacyFixTraques')) && await page.isVisible('#legacyFixReplace'), 'a traque a field already has is kept, unless chosen otherwise');
+    check(await page.isHidden('#legacyFixBackup') && !(await page.isDisabled('#legacyFixGo')), 'after a backup the old count can be turned');
+    await shot('oude-telling-omzetten');
+    await page.click('#legacyFixGo');
+    await waitForText('#toast', /Omgezet/);
+    await page.waitForTimeout(500);
+    check(await page.isHidden('#legacyFix'), 'the window closes once it is done');
+    await page.click('#countsToggle');
+    const afterFix = await page.$$eval('#countsList .count-row', (rows) => rows.map((r) => r.dataset.status + ':' + r.querySelector('.count-name').textContent));
+    check(afterFix.join() === 'closed:Voorjaarstelling,closed:Telling september 2026', 'the old count is gone, the count of September 2026 is there: ' + afterFix);
+    await page.click('#fabAccount');
+    check(await page.isHidden('#legacyFixBtn'), 'no button to turn the old count once it is done');
+    await page.click('#fabAccount');
     await signOut();
 
     // AUTH-04: an account without membership sees nothing.

@@ -21,7 +21,8 @@ import { initPins } from './pins.js';
 import { initDrawings, cancelArrowPoint, closeDrawToolbar } from './drawings.js';
 import { initGeo, showBanner } from './geo.js';
 import { initSyncChip, updateSyncStatus } from './sync-chip.js';
-import { initCountsPanel, renderCountsList } from './counts-panel.js';
+import { initCountsPanel, renderCountsList, showCount } from './counts-panel.js';
+import { initLegacyFix, refreshLegacyFix } from './legacy-fix-panel.js';
 import { groupEntries } from './counts.js';
 import { loadActiveCount, dropClosedActiveCount } from './active-count.js';
 import { initPrint, refreshPrintBar, printCount } from './print.js';
@@ -73,6 +74,7 @@ function startSync() {
       renderDrawings();
       renderDayToggles(daysChanged);
       renderCountsList();
+      refreshLegacyFix();
       refreshPrintBar();
       if (state.selectedFieldId) fillSheetFromData(state.selectedFieldId);
     },
@@ -155,6 +157,8 @@ async function boot() {
   });
   initGeo();
   initPrint();
+  // Once turned into a count with a date, the old count is shown as that count.
+  initLegacyFix({ done: (id) => showCount(id) });
 
   buildTerritoryTabs();
   wireSheetIcons();
@@ -167,6 +171,7 @@ async function boot() {
       startSync();
       // What may be done with a count depends on the role.
       renderCountsList();
+      refreshLegacyFix();
     },
   });
 }

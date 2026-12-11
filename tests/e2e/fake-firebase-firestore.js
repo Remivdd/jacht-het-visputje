@@ -174,6 +174,17 @@ export async function deleteDoc(ref) {
   notify(ref.name);
 }
 
+// A batch applies its writes one after the other when committed; the fake has no rules
+// that could refuse one halfway.
+export function writeBatch() {
+  const ops = [];
+  return {
+    set(ref, data, options) { ops.push(() => setDoc(ref, data, options)); return this; },
+    update(ref, data) { ops.push(() => updateDoc(ref, data)); return this; },
+    async commit() { for (const op of ops) await op(); },
+  };
+}
+
 export async function addDoc(collRef, data) {
   const id = 'fake' + db.nextId++;
   await write('add', collRef.name, id, data);

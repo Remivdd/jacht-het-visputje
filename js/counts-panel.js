@@ -167,6 +167,11 @@ function show(id) {
   onChange();
 }
 
+/** Shows a count on the map from elsewhere in the app, for example after the old count was turned into it. */
+export function showCount(id) {
+  show(id);
+}
+
 function select(id) {
   state.shownCount = state.shownCount === id ? null : id;
   // Close the overview, so the map is visible straight away.
